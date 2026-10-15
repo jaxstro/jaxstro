@@ -122,7 +122,8 @@ def _eval_core(axes, nodes, xi, *, boundary):
         for k in range(nd):
             ax = axes[k]
             outside = outside | (x[k] < ax[0]) | (x[k] > ax[-1])
-            xc = jnp.clip(x[k], ax[0], ax[-1])
+            # where, not clip: jnp.clip splits the gradient at a tie, halving it at an edge node
+            xc = jnp.where(x[k] < ax[0], ax[0], jnp.where(x[k] > ax[-1], ax[-1], x[k]))
             i = jnp.clip(jnp.searchsorted(ax, xc, side="right") - 1, 0, ax.shape[0] - 2)
             h = ax[i + 1] - ax[i]
             idxs.append(i.astype(jnp.int32))

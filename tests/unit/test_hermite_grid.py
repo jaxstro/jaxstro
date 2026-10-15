@@ -98,3 +98,18 @@ def test_pchip_does_not_overshoot_a_step():
     xi = jnp.stack([jnp.linspace(0.0, 1.0, 400), jnp.full(400, 0.5)], axis=-1)
     got = hermite_grid_interp((x, y), vals, xi, slopes="pchip")
     assert float(got.min()) >= -1e-12 and float(got.max()) <= 1.0 + 1e-12
+
+
+def test_gradient_at_an_edge_node_is_the_one_sided_slope():
+    """Catches a clip at the box face that halves the gradient at a query exactly on the edge node (jnp.clip splits
+    the derivative of a max/min tie). Reference: f = 3 x on [0, 1], exact for the cubic Hermite with any slopes."""
+    import jax
+    import jax.numpy as jnp
+
+    from jaxstro.numerics.hermite_grid import hermite_grid_eval, hermite_grid_nodes
+
+    x = jnp.linspace(0.0, 1.0, 5)
+    nodes = hermite_grid_nodes((x,), 3.0 * x, slopes="central")
+    g = jax.grad(lambda q: hermite_grid_eval((x,), nodes, q[None, None])[0])
+    assert abs(float(g(jnp.float64(1.0))) - 3.0) < 1e-12
+    assert abs(float(g(jnp.float64(0.0))) - 3.0) < 1e-12
