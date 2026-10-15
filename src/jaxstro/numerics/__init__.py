@@ -204,6 +204,7 @@ from .random import (
     stratified_resample,
     systematic_resample,
 )
+from .hermite_grid import hermite_grid_eval, hermite_grid_interp, hermite_grid_nodes
 from .regular_grid import bilinear_interp, regular_grid_interp, trilinear_interp
 from .rootfinding import (
     DERIVATIVE_STATUS_ASSUMPTIONS_REJECTED,
@@ -392,6 +393,9 @@ __all__ = [
     "systematic_resample",
     "stratified_resample",
     "residual_resample",
+    "hermite_grid_eval",
+    "hermite_grid_interp",
+    "hermite_grid_nodes",
     "regular_grid",
     "regular_grid_interp",
     "bilinear_interp",
