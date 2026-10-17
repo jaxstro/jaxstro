@@ -43,17 +43,16 @@ the [validation anchors](docs/60-validation/validation.md).
 
 | Package | Description | Status |
 |---------|-------------|--------|
-| **gravax** | $N$-body dynamics and star cluster evolution | Implemented |
-| **stellax** | 1D stellar structure and evolution (MESA-on-JAX) | Implemented |
-| **startrax** | Stellar tracks from Hurley et al. (2000) SSE (single stars; no BSE) | Implemented |
-| **progenax** | Initial conditions and population synthesis | Implemented |
-| **fluxax** | Photometry, synthetic observables, and rendering | Implemented |
-| **hydrax** | Compressible hydrodynamics for stellar feedback | Implemented |
-| **informax** | Inference, information geometry, and experimental design | Implemented |
-| **radax** | Monte Carlo radiative transfer | Implemented |
-| **swindlax** | Density-PDF predictions with Bayesian model comparison | Implemented |
-| **jaxstroviz** | Analysis and visualization | Implemented |
-| **chemax** | Chemical evolution of star clusters | Skeleton |
+| **gravax** | $N$-body dynamics and star cluster evolution | In development |
+| **stellax** | Differentiable stellar structure and evolution | In development |
+| **startrax** | Stellar tracks from Hurley et al. (2000) SSE (single stars; no BSE) | In development |
+| **progenax** | Initial conditions, IMFs and binary populations | In development |
+| **fluxax** | Photometry, synthetic observables, and rendering | In development |
+| **hydrax** | Compressible hydrodynamics for stellar feedback | In development |
+| **informax** | Inference, information geometry, and experimental design | In development |
+| **radax** | Monte Carlo radiative transfer | In development |
+| **swindlax** | Density-PDF predictions with Bayesian model comparison | In development |
+| **jaxstroviz** | Analysis and visualization | In development |
 
 ### Design Principles
 
