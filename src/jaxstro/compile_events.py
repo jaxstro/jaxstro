@@ -121,7 +121,8 @@ class CompileEvents:
         with self._lock:
             out: dict[str, Any] = dict(self.summary())
             out["cache_retrieval_s"] = self.seconds[CACHE_RETRIEVAL]
-            out["by_thread"] = dict(self.by_thread)
+            # copies: the listeners keep adding to the live tables after the record is taken
+            out["by_thread"] = dict(zip(self.by_thread, map(dict, self.by_thread.values())))
             stages = list(self.by_stage_fun)
             out["top_programs"] = dict(zip(stages, map(_top, self.by_stage_fun.values(), [top] * len(stages))))
         return out
