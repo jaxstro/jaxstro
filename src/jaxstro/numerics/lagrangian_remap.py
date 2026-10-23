@@ -46,6 +46,7 @@ plan is the frozen hierarchy). :func:`apply_plan` is then a fixed composition of
 sums and products, smooth in the faces, masses and fields. :func:`limited_slopes` is
 piecewise smooth; its derivative is that of the selected limiter branch.
 :func:`smooth_slopes` has no branch, so the transfer is smooth in the state everywhere.
+:func:`gated_slopes` has none either (C^2) and never makes a new extremum.
 
 **Provenance.** The split/merge structure (cuts at old faces and half-mass points, merges of
 whole cells, exact copy of cells that need no change) follows the description of MESA's
@@ -53,7 +54,9 @@ mesh adjustment in Paxton et al. (2011, ApJS 192, 3) and the stellax design note
 ``stellax/docs/plans/2026-10-02-mesh-split-merge-design.md`` section 5. No MESA source code
 was used. The half-cell share is derived above; the limiter is the monotonised central
 limiter of van Leer (1977, J. Comput. Phys. 23, 276); the smooth limiter is eq (37) of
-van Albada, van Leer & Roberts (1982, A&A 108, 76).
+van Albada, van Leer & Roberts (1982, A&A 108, 76). The gated limiter is constructed here
+(2026-10-23, for stellax's mass fractions; its bounds are derived in its docstring): the
+central slope times the quintic smoothstep of 2ab / (a^2 + b^2).
 """
 
 from __future__ import annotations
@@ -74,6 +77,7 @@ __all__ = [
     "fixed_count_plan",
     "limited_slopes",
     "smooth_slopes",
+    "gated_slopes",
     "face_values",
     "apply_plan",
     "cut_face_values",
@@ -374,26 +378,114 @@ def smooth_slopes(
     of :func:`apply_plan`.
     """
     q = jnp.asarray(specific)
-    dm = jnp.asarray(dm)
+    a, b, scale, w = _cell_changes(q, jnp.asarray(dm), relative)
+    ave = ((b * b + eps2) * a + (a * a + eps2) * b) / (a * a + b * b + 2.0 * eps2)
+    return _slopes_in_mass(q, scale * ave / w, sum_to_zero)
+
+
+#: :func:`gated_slopes`' floor e on the dimensionless differences: a difference below e of the
+#: field's local scale counts as flat (r = 2ab / (a^2 + b^2 + e^2)). A field a solver computes
+#: carries round-off and solver noise in its cell-to-cell differences up to about 1e-13 of
+#: itself (measured 2026-10-23: 1e-16 to 1e-13 in stellax He-1 checkpoint step_00000591 and
+#: 1.4e-15 in MESA r26.4.1 model 192's uniform 2H). At e = 1e-15 the gate switched on noise, and
+#: the slope's derivative was the ratio of two round-off differences (AD -0.237 against FD 0 at a
+#: split child of MESA model 192). At 1e-12 the noise reads as flat, and the slope dropped there
+#: moves a child by at most e / 4 of the field.
+GATE_FLOOR = 1e-12
+
+
+def gated_slopes(
+    specific: Float[Array, " n ..."],
+    dm: Float[Array, " n"],
+    relative: bool = False,
+    sum_to_zero: bool = False,
+) -> Float[Array, " n ..."]:
+    r"""Slopes of a specific value in mass that never make a new extremum, smooth to second order.
+
+    The central slope times a gate of the ratio of the two one-sided differences,
+
+    .. math:: \mathrm{ave}(a, b) = \tfrac12 (a + b)\,\phi(r), \qquad r = \frac{2ab}{a^2 + b^2},
+              \qquad \phi(r) = 10 r^3 - 15 r^4 + 6 r^5 \ (r > 0), \quad 0 \ (r \le 0),
+
+    with ``a``, ``b`` the dimensionless changes across the cell of :func:`smooth_slopes`. r lies
+    in [-1, 1]: 1 where the two differences are equal, 0 where either vanishes (a flat
+    neighbour), negative at an extremum. Properties (derived here, checked in
+    ``tests/unit/test_lagrangian_remap_gated.py``):
+
+    - zero slope at an extremum and beside a flat neighbour;
+    - ``|ave| <= 1.446 min(|a|, |b|)`` (the maximum, at b / a = 0.426). A child's mean differs
+      from its parent's by at most 3/8 of the parent's change across its mass (the outer
+      quarter child), so by at most 0.542 min(|a|, |b|), while each neighbour's mean lies
+      (1 + rho) / 2 times that difference away, rho the neighbour's mass over the cell's. Halved
+      and quartered children therefore stay strictly inside their neighbours' means, and no
+      split makes a new extremum, wherever adjacent cells differ in mass by less than a factor
+      11.8 (rho > 0.085); MESA's mesh plan holds the factor at 2.5 (``mesh_max_allowed_ratio``);
+    - smooth: phi, phi' and phi'' vanish at r = 0, so the slope is C^2 where a difference
+      changes sign (eq (37) of :func:`smooth_slopes` with eps -> 0 has a kink there:
+      d ave / d b jumps from 0 to 1 at b = 0);
+    - phi'(1) = phi''(1) = 0 and 1 - r = (a - b)^2 / (a^2 + b^2), so on a smooth profile the
+      slope is the central one to 1.25 delta^6, delta the relative difference of a and b
+      (eq (37): delta^2 / 2);
+    - at a smooth extremum the slope is zero and the children there are first order, the price
+      of never overshooting;
+    - beside a jump, with a side change ``a`` much smaller than the jump ``b``, the slope is
+      40 a^3 / b^2, not the side's own a (which eq (37) with eps -> 0 and minmod give), so the
+      children there are first order, off by up to a / 4 of the cell's change. No limiter can be
+      both C^1 where a difference changes sign and equal to a beside a jump: d ave / d a would
+      be 1 at a = 0+ and 0 at a = 0- (zero at an extremum). A caller that knows where its jumps
+      are takes one-sided slopes there.
+
+    The bound is on a and b in the field's own units, ``relative`` False (the rms of the three
+    cells divides both differences and cancels in the slope). With ``relative`` True each
+    difference is divided by its own pair's mean, so a child can pass a neighbour where a value
+    changes by a large factor per cell (3e-3 of the neighbours' spread at steps up to a factor 10,
+    measured 2026-10-23), and two components that exchange mass (dx_1 = -dx_2) get different
+    ratios r, so the projection of ``sum_to_zero`` moves the other components (a uniform metal
+    by 3.5e-7 under an h1/he4 exchange of 1e-4 to 3.5e-3 per cell). With ``relative`` False the
+    exchange keeps the two slopes opposite and the projection moves nothing beyond round-off.
+
+    For a field whose new extrema change the physics (mass fractions: a child above both
+    neighbours is a composition inversion); :func:`smooth_slopes` keeps second order at smooth
+    extrema and suits smooth fields. ``GATE_FLOOR`` e in r's denominator reads a difference
+    below e of the field as none, so the slope's derivative does not depend on round-off; it
+    shrinks |r| and keeps r's sign, so the properties above hold, and on a smooth profile with
+    differences d it adds 1.25 (e / d)^6 to the central slope's error. ``relative``, ``sum_to_zero``, the end cells and the result as in
+    :func:`smooth_slopes`; where the components' gates differ, the projection of ``sum_to_zero``
+    moves a component's slope by its fraction times the sum of the others', which the gate does
+    not bound.
+    """
+    q = jnp.asarray(specific)
+    a, b, scale, w = _cell_changes(q, jnp.asarray(dm), relative)
+    r = 2.0 * a * b / (a * a + b * b + GATE_FLOOR * GATE_FLOOR)
+    phi = jnp.where(r > 0.0, r * r * r * (10.0 - 15.0 * r + 6.0 * r * r), 0.0)
+    return _slopes_in_mass(q, scale * 0.5 * (a + b) * phi / w, sum_to_zero)
+
+
+def _cell_changes(q, dm, relative: bool):
+    """(a, b, scale, w) of :func:`smooth_slopes` and :func:`gated_slopes`: the changes across
+    each interior cell's own mass from its two one-sided centre-to-centre slopes, made
+    dimensionless (``relative``: eq (31.3); otherwise over the rms of the three cells), the
+    scale that restores the units, and the interior cells' masses, shaped to broadcast."""
     expand = (slice(None),) + (None,) * (q.ndim - 1)
     h = (0.5 * (dm[1:] + dm[:-1]))[expand]
     w = dm[1:-1][expand]
     diff = q[1:] - q[:-1]
     if relative:
         d = diff / (0.5 * (q[1:] + q[:-1]))
-        a, b = d[:-1] * w / h[:-1], d[1:] * w / h[1:]
-        scale = q[1:-1]
-    else:
-        msq = (q[:-2] ** 2 + q[1:-1] ** 2 + q[2:] ** 2) / 3.0
-        # Three zero cells (a field that is 0 over a region, e.g. j where w = 0) have scale 0 and
-        # slope 0. Both the division and sqrt'(0) are guarded so value and gradient stay finite
-        # there; where msq > 0 the result is bit-identical to the unguarded form.
-        live = msq > 0.0
-        scale = jnp.where(live, jnp.sqrt(jnp.where(live, msq, 1.0)), 0.0)
-        safe = jnp.where(live, scale, 1.0)
-        a, b = diff[:-1] * w / h[:-1] / safe, diff[1:] * w / h[1:] / safe
-    ave = ((b * b + eps2) * a + (a * a + eps2) * b) / (a * a + b * b + 2.0 * eps2)
-    interior = scale * ave / w
+        return d[:-1] * w / h[:-1], d[1:] * w / h[1:], q[1:-1], w
+    msq = (q[:-2] ** 2 + q[1:-1] ** 2 + q[2:] ** 2) / 3.0
+    # Three zero cells (a field that is 0 over a region, e.g. j where w = 0) have scale 0 and
+    # slope 0. Both the division and sqrt'(0) are guarded so value and gradient stay finite
+    # there; where msq > 0 the result is bit-identical to the unguarded form.
+    live = msq > 0.0
+    scale = jnp.where(live, jnp.sqrt(jnp.where(live, msq, 1.0)), 0.0)
+    safe = jnp.where(live, scale, 1.0)
+    return diff[:-1] * w / h[:-1] / safe, diff[1:] * w / h[1:] / safe, scale, w
+
+
+def _slopes_in_mass(q, interior, sum_to_zero: bool):
+    """The interior slopes with zero in the first and last cells, projected to sum to zero over
+    the trailing axis when ``sum_to_zero`` (``smooth_slopes``)."""
     zero = jnp.zeros_like(q[:1])
     s = jnp.concatenate([zero, interior, zero], axis=0)
     if sum_to_zero:
