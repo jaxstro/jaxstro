@@ -47,6 +47,7 @@ sums and products, smooth in the faces, masses and fields. :func:`limited_slopes
 piecewise smooth; its derivative is that of the selected limiter branch.
 :func:`smooth_slopes` has no branch, so the transfer is smooth in the state everywhere.
 :func:`gated_slopes` has none either (C^2) and never makes a new extremum.
+:func:`zero_sum_slopes` keeps that property for fractions that sum to one.
 
 **Provenance.** The split/merge structure (cuts at old faces and half-mass points, merges of
 whole cells, exact copy of cells that need no change) follows the description of MESA's
@@ -56,7 +57,9 @@ was used. The half-cell share is derived above; the limiter is the monotonised c
 limiter of van Leer (1977, J. Comput. Phys. 23, 276); the smooth limiter is eq (37) of
 van Albada, van Leer & Roberts (1982, A&A 108, 76). The gated limiter is constructed here
 (2026-10-23, for stellax's mass fractions; its bounds are derived in its docstring): the
-central slope times the quintic smoothstep of 2ab / (a^2 + b^2).
+central slope times the quintic smoothstep of 2ab / (a^2 + b^2), and the projection of
+:func:`zero_sum_slopes` (also constructed here, 2026-10-23) moves each slope in proportion to
+its own size.
 """
 
 from __future__ import annotations
@@ -78,6 +81,7 @@ __all__ = [
     "limited_slopes",
     "smooth_slopes",
     "gated_slopes",
+    "zero_sum_slopes",
     "face_values",
     "apply_plan",
     "cut_face_values",
@@ -368,11 +372,13 @@ def smooth_slopes(
     the mesh's per-cell resolution in every cell, whatever the cell's mass, so ``eps2`` is
     usually one number rather than a function of ``dm``.
 
-    ``sum_to_zero`` (relative, trailing axis of fractions summing to one): the slopes are
-    projected to sum to zero, ``s_j - q_j sum_l s_l``, so the children of a split still sum
-    to one while each component is conserved exactly. The projection can push a trace
-    component's child below zero where the components' relative slopes differ by more than
-    4; the caller owns the bound at zero.
+    ``sum_to_zero`` (trailing axis of fractions summing to one): the slopes are projected to sum
+    to zero by :func:`zero_sum_slopes`, so the children of a split still sum to one while each
+    component is conserved exactly. The projection keeps zero slopes zero and grows a slope by
+    at most 1.207, so with ``relative`` the bound ``|ave| < 4`` becomes 4.83 and a half-cell
+    child stays positive only where ``|ave| < 3.31`` before the projection; the caller owns the
+    bound at zero. These slopes cross zero linearly, so the projected slope's derivative jumps
+    there (:func:`zero_sum_slopes`).
 
     The first and last cells take zero slope. Returns slopes in mass, the ``slopes`` input
     of :func:`apply_plan`.
@@ -440,19 +446,22 @@ def gated_slopes(
     difference is divided by its own pair's mean, so a child can pass a neighbour where a value
     changes by a large factor per cell (3e-3 of the neighbours' spread at steps up to a factor 10,
     measured 2026-10-23), and two components that exchange mass (dx_1 = -dx_2) get different
-    ratios r, so the projection of ``sum_to_zero`` moves the other components (a uniform metal
-    by 3.5e-7 under an h1/he4 exchange of 1e-4 to 3.5e-3 per cell). With ``relative`` False the
-    exchange keeps the two slopes opposite and the projection moves nothing beyond round-off.
+    ratios r. With ``relative`` False an exchange between two components keeps their slopes
+    opposite; three or more components whose gates differ (CN processing beside hydrogen
+    burning) leave a residual sum, which ``sum_to_zero`` removes.
 
     For a field whose new extrema change the physics (mass fractions: a child above both
     neighbours is a composition inversion); :func:`smooth_slopes` keeps second order at smooth
     extrema and suits smooth fields. ``GATE_FLOOR`` e in r's denominator reads a difference
     below e of the field as none, so the slope's derivative does not depend on round-off; it
     shrinks |r| and keeps r's sign, so the properties above hold, and on a smooth profile with
-    differences d it adds 1.25 (e / d)^6 to the central slope's error. ``relative``, ``sum_to_zero``, the end cells and the result as in
-    :func:`smooth_slopes`; where the components' gates differ, the projection of ``sum_to_zero``
-    moves a component's slope by its fraction times the sum of the others', which the gate does
-    not bound.
+    differences d it adds 1.25 (e / d)^6 to the central slope's error. ``relative``, the end
+    cells and the result as in :func:`smooth_slopes`. ``sum_to_zero`` projects by
+    :func:`zero_sum_slopes`: zero slopes stay zero, so a component at an extremum or beside a
+    flat neighbour still makes no new extremum, and the slope grows by at most 1.207, so the
+    bound above becomes ``|ave| <= 1.745 min(|a|, |b|)``, a child within 0.654 min(|a|, |b|) of
+    its parent, and children stay inside their neighbours for adjacent mass ratios below 3.24
+    (MESA's plan: 2.5). The projection keeps the slopes C^2 (:func:`zero_sum_slopes`).
     """
     q = jnp.asarray(specific)
     a, b, scale, w = _cell_changes(q, jnp.asarray(dm), relative)
@@ -483,15 +492,48 @@ def _cell_changes(q, dm, relative: bool):
     return diff[:-1] * w / h[:-1] / safe, diff[1:] * w / h[1:] / safe, scale, w
 
 
+def zero_sum_slopes(s: Float[Array, " ... S"]) -> Float[Array, " ... S"]:
+    r"""Slopes ``s`` of components that sum to one, projected to sum to zero over the trailing axis.
+
+    .. math:: s'_j = \frac{s_j - |s_j|\,\sigma}{1 + \sigma^2}, \qquad
+              \sigma = \frac{\sum_l s_l}{\sum_l |s_l|} \in [-1, 1],
+
+    so each slope moves in proportion to its own size. Properties:
+
+    - ``sum s' = 0`` exactly, so the children of a split still sum to one;
+    - ``s_j = 0`` gives ``s'_j = 0``: a component with no slope (a uniform metal beside a
+      hydrogen-helium exchange) stays uniform in the children;
+    - signs are kept, ``s'_j = s_j (1 -/+ sigma) / (1 + sigma^2)`` for ``s_j`` positive or negative;
+    - ``|s'_j| <= (1 + sqrt 2) / 2 |s_j| = 1.207 |s_j|`` (the maximum of (1 + |sigma|) / (1 + sigma^2),
+      at |sigma| = sqrt 2 - 1), so a limiter's bound on ``|s_j|`` holds to that factor;
+    - where the slopes already sum to zero, ``sigma = 0`` and nothing moves.
+
+    The previous projection ``s_j - q_j sum_l s_l`` (q the fractions) moved every component by its
+    fraction of the residual, including those with zero slope: where the components' limiters
+    differ (the gates of :func:`gated_slopes`, the relative differences of ``relative``), a
+    uniform metal took a slope and its children left the uniform value (a new extremum).
+
+    Smoothness: ``|s_j|`` has a kink where ``s_j`` changes sign. For :func:`gated_slopes` none is
+    seen, because a gated slope reaches zero with its first two derivatives (phi'(0) =
+    phi''(0) = 0) and stays zero across the sign change, so ``|s_j|`` is C^2 in the data. For
+    slopes that cross zero linearly (one-sided differences, :func:`smooth_slopes`) the derivative
+    of ``s'_j`` jumps there by ``2 sigma`` of the slope's own derivative, small wherever the slopes
+    nearly sum to zero. All-zero slopes return zero, with a finite derivative.
+    """
+    total = jnp.sum(s, axis=-1, keepdims=True)
+    mag = jnp.abs(s)
+    norm = jnp.sum(mag, axis=-1, keepdims=True)
+    live = norm > 0.0
+    sigma = jnp.where(live, total / jnp.where(live, norm, 1.0), 0.0)
+    return (s - mag * sigma) / (1.0 + sigma * sigma)
+
+
 def _slopes_in_mass(q, interior, sum_to_zero: bool):
     """The interior slopes with zero in the first and last cells, projected to sum to zero over
-    the trailing axis when ``sum_to_zero`` (``smooth_slopes``)."""
+    the trailing axis when ``sum_to_zero`` (:func:`zero_sum_slopes`)."""
     zero = jnp.zeros_like(q[:1])
     s = jnp.concatenate([zero, interior, zero], axis=0)
-    if sum_to_zero:
-        frac = q / jnp.sum(q, axis=-1, keepdims=True)
-        s = s - frac * jnp.sum(s, axis=-1, keepdims=True)
-    return s
+    return zero_sum_slopes(s) if sum_to_zero else s
 
 
 def face_values(plan: RemapPlan, face: Float[Array, " n_plus_1"]) -> Float[Array, " capacity_plus_1"]:

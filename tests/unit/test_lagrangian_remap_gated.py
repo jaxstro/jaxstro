@@ -93,21 +93,68 @@ def test_slope_is_c2_where_a_difference_changes_sign():
         assert abs(float(d2(jnp.float64(b)))) < 1e-3
 
 
-def test_sum_to_zero_keeps_fractions_summing_to_one_and_an_exchange_leaves_the_rest():
-    """Fails if the projection is skipped (the slopes of fractions summing to one must sum to zero per cell), or if an
-    exchange between two components (dx_1 = -dx_2, as hydrogen burning to helium) moves a uniform third one: on the
-    absolute differences the two gates see the same ratio r, so their slopes are opposite and the projection moves the
-    third by round-off (mutation 2026-10-23, ``relative`` True: 3.5e-7 of a fraction)."""
-    rng = np.random.default_rng(5)
-    x = rng.uniform(0.01, 1.0, (30, 4))
-    x /= x.sum(axis=1, keepdims=True)
-    s = lr.gated_slopes(jnp.asarray(x), jnp.ones(30), sum_to_zero=True)
-    np.testing.assert_allclose(np.asarray(s.sum(axis=1)), 0.0, atol=1e-15)
-    X = 0.2 + np.cumsum(rng.uniform(1e-4, 3.5e-3, 300))
-    xa = np.stack([X, 0.98 - X, np.full(X.size, 0.02)], axis=1)
-    dm = np.exp(rng.uniform(-np.log(2.5), 0.0, X.size))
+_PROJECT = jax.jit(lr.zero_sum_slopes)
+
+
+def test_zero_sum_projection_keeps_zero_slopes_signs_and_its_growth_bound():
+    """Fails if the projection to sum to zero moves a component with zero slope (the fraction-weighted
+    s_j - x_j sum_l s_l used until 2026-10-23 gave a uniform metal a slope), flips a sign, leaves a residual sum, grows a
+    slope past the derived (1 + sqrt 2) / 2 = 1.2071 (the maximum of (1 + |sigma|) / (1 + sigma^2), reached at
+    sigma = 1 - sqrt 2 by s = (sqrt 2 - 1, -1)), or is not smooth where the sum changes sign (sigma = 0, an exact
+    exchange): a projection that scales the larger of the positive and negative sums down to the smaller has a kink
+    there, and the 1e-12 smoothing of sigma tried on 2026-10-23 a second derivative of order 1e12."""
+    rng = np.random.default_rng(6)
+    n, k = 20000, 6
+    neg = rng.random((n, k)) < rng.random((n, 1))                 # rows from all positive to all negative
+    s = np.where(neg, -1.0, 1.0) * np.abs(rng.normal(size=(n, k))) * 10.0 ** rng.uniform(-8, 0, (n, k))
+    s[rng.random((n, k)) < 0.3] = 0.0
+    p = np.asarray(_PROJECT(jnp.asarray(s)))
+    assert np.all(np.abs(p.sum(axis=1)) <= 1e-15 * np.abs(s).sum(axis=1))
+    assert np.all(p[s == 0.0] == 0.0) and np.all(p * s >= 0.0)
+    assert np.all(np.abs(p) <= 0.5 * (1.0 + np.sqrt(2.0)) * np.abs(s) * (1.0 + 1e-15))
+    worst = np.asarray(_PROJECT(jnp.array([np.sqrt(2.0) - 1.0, -1.0])))
+    np.testing.assert_allclose(worst[0] / (np.sqrt(2.0) - 1.0), 0.5 * (1.0 + np.sqrt(2.0)), rtol=1e-14)
+    np.testing.assert_array_equal(np.asarray(_PROJECT(jnp.zeros((1, 3)))), 0.0)
+    g = jax.grad(lambda v: jnp.sum(lr.zero_sum_slopes(v) ** 2))(jnp.zeros(3))
+    assert np.all(np.isfinite(np.asarray(g)))
+
+    def first(t):
+        return lr.zero_sum_slopes(jnp.stack([1.0 + t, -1.0, 0.5, -0.5]))[0]
+    d2 = jax.jit(jax.grad(jax.grad(first)))
+    curv = [float(d2(jnp.float64(t))) for t in (-1e-6, 0.0, 1e-6)]
+    assert max(abs(c) for c in curv) < 10.0 and abs(curv[2] - curv[0]) < 1e-4, curv
+
+
+def test_sum_to_zero_makes_no_new_extremum_where_cn_processing_meets_hydrogen_burning():
+    """Fails if the projection to sum to zero moves a uniform component or carries a child past its neighbours: above a
+    receding hydrogen core X(1H) is a stair (flat runs, steps of 1e-4 to 3.5e-3), 12C is turned into 14N by number in
+    stairs of their own, 4He closes the sum (so it has extrema where X is flat and C + N steps), and a metal is uniform.
+    The gates of h1 and he4 then differ, the gated slopes leave a residual sum, and the fraction-weighted projection
+    (until 2026-10-23) moved the metal by its fraction of it (mutation: a quarter-cell child of the metal 2.5e-7 of its
+    value off). Independent values: the
+    metal's value, and the range of each cell and its two neighbours, inside which a halved or quartered child stays for
+    adjacent mass ratios below 3.24 (``gated_slopes`` docstring; MESA's plan holds 2.5)."""
+    rng = np.random.default_rng(7)
+    n = 600
+
+    def stair(lo, hi, steps):
+        runs = rng.integers(1, 6, n)
+        level = np.cumsum(rng.uniform(lo, hi, n))
+        return np.repeat(level, runs)[:n] - level[0] + steps
+
+    X = stair(1e-4, 3.5e-3, 0.2)
+    c12 = stair(0.0, 6e-6, 3e-4)
+    n14 = 3.5e-3 - 14.0 / 12.0 * (c12 - c12[0])
+    xa = np.stack([X, 1.0 - X - c12 - n14 - 0.01, c12, n14, np.full(n, 0.01)], axis=1)
+    dm = np.exp(rng.uniform(-np.log(2.5), 0.0, n))
     s = np.asarray(lr.gated_slopes(jnp.asarray(xa), jnp.asarray(dm), sum_to_zero=True))
-    assert np.abs(s[:, 2] * dm).max() <= 1e-16 and np.abs(s[:, 0] * dm).max() > 1e-3
+    lo = np.minimum(np.minimum(xa[:-2], xa[1:-1]), xa[2:])
+    hi = np.maximum(np.maximum(xa[:-2], xa[1:-1]), xa[2:])
+    for mid in (0.25, 0.75, 0.125, 0.875):
+        c = (xa + s * dm[:, None] * (mid - 0.5))[1:-1]
+        assert np.all((c >= lo * (1 - 4e-16)) & (c <= hi * (1 + 4e-16)))
+        np.testing.assert_allclose(c.sum(axis=1), 1.0, rtol=0, atol=4e-16)
+    assert np.all(s[:, 4] == 0.0) and np.abs(s[:, 0] * dm).max() > 1e-3
 
 
 def test_slope_derivative_does_not_depend_on_round_off():
