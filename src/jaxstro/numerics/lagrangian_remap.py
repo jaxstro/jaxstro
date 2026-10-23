@@ -46,7 +46,8 @@ plan is the frozen hierarchy). :func:`apply_plan` is then a fixed composition of
 sums and products, smooth in the faces, masses and fields. :func:`limited_slopes` is
 piecewise smooth; its derivative is that of the selected limiter branch.
 :func:`smooth_slopes` has no branch, so the transfer is smooth in the state everywhere.
-:func:`gated_slopes` has none either (C^2) and never makes a new extremum.
+:func:`gated_slopes` has none either (C^2) and never makes a new extremum;
+:func:`albada_gated_slopes` neither, and keeps second order beside a jump.
 :func:`zero_sum_slopes` keeps that property for fractions that sum to one.
 
 **Provenance.** The split/merge structure (cuts at old faces and half-mass points, merges of
@@ -59,7 +60,8 @@ van Albada, van Leer & Roberts (1982, A&A 108, 76). The gated limiter is constru
 (2026-10-23, for stellax's mass fractions; its bounds are derived in its docstring): the
 central slope times the quintic smoothstep of 2ab / (a^2 + b^2), and the projection of
 :func:`zero_sum_slopes` (also constructed here, 2026-10-23) moves each slope in proportion to
-its own size.
+its own size. :func:`albada_gated_slopes` (constructed here, 2026-10-23) is eq (37) at
+eps -> 0 times the same smoothstep of the smaller difference over the round-off floor.
 """
 
 from __future__ import annotations
@@ -81,6 +83,7 @@ __all__ = [
     "limited_slopes",
     "smooth_slopes",
     "gated_slopes",
+    "albada_gated_slopes",
     "zero_sum_slopes",
     "face_values",
     "apply_plan",
@@ -468,6 +471,61 @@ def gated_slopes(
     r = 2.0 * a * b / (a * a + b * b + GATE_FLOOR * GATE_FLOOR)
     phi = jnp.where(r > 0.0, r * r * r * (10.0 - 15.0 * r + 6.0 * r * r), 0.0)
     return _slopes_in_mass(q, scale * 0.5 * (a + b) * phi / w, sum_to_zero)
+
+
+def albada_gated_slopes(
+    specific: Float[Array, " n ..."],
+    dm: Float[Array, " n"],
+    relative: bool = False,
+    sum_to_zero: bool = False,
+) -> Float[Array, " n ..."]:
+    r"""Slopes of a specific value in mass that never make a new extremum and keep second order beside a jump.
+
+    Eq (37) of van Albada, van Leer & Roberts (1982) at ``eps -> 0``, switched off at an
+    extremum and below the round-off floor by a gate of the smaller difference,
+
+    .. math:: \mathrm{ave}(a, b) = \tfrac12 (a + b)\, r\, \psi(z), \qquad
+              r = \frac{2ab}{a^2 + b^2 + e^2}, \qquad z = \frac{r\,(|a| + |b|)}{2e},
+
+    with ``a``, ``b`` the dimensionless changes of :func:`smooth_slopes`, ``e = GATE_FLOOR``,
+    psi the quintic smoothstep ``10 z^3 - 15 z^4 + 6 z^5`` on [0, 1] (1 above, 0 for r <= 0).
+    ``(a + b) r / 2 = a b (a + b) / (a^2 + b^2)`` and ``r (|a| + |b|) / 2`` is about the smaller
+    difference where the two differ much, so the gate is 1 wherever that difference exceeds e.
+    Properties (derived here, checked in ``tests/unit/test_lagrangian_remap_albada.py``):
+
+    - zero slope at an extremum and beside an exactly flat neighbour, as :func:`gated_slopes`;
+    - ``|ave| <= (1 + sqrt 2) / 2 min(|a|, |b|) = 1.207 min``, at b / a = 1 + sqrt 2
+      (:func:`gated_slopes`: 1.446). With the argument of :func:`gated_slopes` a halved or
+      quartered child lies within 3/8 1.207 = 0.453 min(|a|, |b|) of its parent and each
+      neighbour (1 + rho) / 2 of that difference away, so no split makes a new extremum at any
+      adjacent mass ratio; with ``sum_to_zero`` (growth up to 1.207) for mass ratios below 10.8
+      (MESA's plan: 2.5);
+    - beside a jump, a side change ``a`` much smaller than the jump ``b``: the slope is
+      ``a (1 + a / b) / (1 + a^2 / b^2)``, the side's own change to first order in a / b, so the
+      children there are second order (:func:`gated_slopes`: 40 a^3 / b^2, first order).
+      Measured 2026-10-23 on a jump with a sloped side, cells of +-30 % varying mass, N = 64 to
+      2048: max child error 2.3e-5 to 2.3e-8, order 2.00, against 1.5e-3 to 4.6e-5, order
+      1.00, for :func:`gated_slopes`;
+    - on a smooth profile ``1 - r = (a - b)^2 / (a^2 + b^2)``, so the slope is the central one
+      to ``delta^2 / 2``, delta the relative difference of a and b (second order; the gate of
+      :func:`gated_slopes` is closer, 1.25 delta^6);
+    - smoothness: C^2 (psi, psi', psi'' vanish at z = 0). The price of second order beside a
+      jump is the kink of eq (37) at a sign change of a difference (d ave / d a is 1 at a = 0+
+      and 0 at a = 0-; no limiter is both C^1 there and equal to a beside a jump, see
+      :func:`gated_slopes`): the gate spreads it over a band where the smaller difference is
+      below e of the field, so the slope's second derivative there is of order 1 / e. The first
+      derivative stays of order one (by the smaller difference, b >> a: at most 1.27 above the
+      band, d(z psi) / dz <= 1.77 inside it) and does not depend on round-off: a difference
+      below e reads as flat (``GATE_FLOOR``).
+
+    ``relative``, the end cells, the result and ``sum_to_zero`` as in :func:`gated_slopes`.
+    """
+    q = jnp.asarray(specific)
+    a, b, scale, w = _cell_changes(q, jnp.asarray(dm), relative)
+    r = 2.0 * a * b / (a * a + b * b + GATE_FLOOR * GATE_FLOOR)
+    z = r * 0.5 * (jnp.abs(a) + jnp.abs(b)) / GATE_FLOOR
+    psi = jnp.where(r > 0.0, jnp.where(z < 1.0, z * z * z * (10.0 - 15.0 * z + 6.0 * z * z), 1.0), 0.0)
+    return _slopes_in_mass(q, scale * 0.5 * (a + b) * r * psi / w, sum_to_zero)
 
 
 def _cell_changes(q, dm, relative: bool):
