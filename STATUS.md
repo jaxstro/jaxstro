@@ -1,9 +1,19 @@
 # jaxstro — status
 
-Updated: 2026-10-03
+Updated: 2026-10-24
 
 ## Current checkpoint
 
+- 2026-10-24: `jaxstro.winds.cool` gains `cranmer_saar11_wind` (Cranmer & Saar 2011, from the
+  paper's equations; the photospheric density is an input) and V2 comparisons for both cool
+  laws. Schroeder & Cuntz eq. 4 (eta 8e-14) against Schroeder & Cuntz 2007 Table 8, six
+  stars: max |dlog10 Mdot| 0.018 dex (alpha Sco), median 0.003 dex, every star inside the
+  printed-digit envelope (0.013-0.053 dex). Cranmer & Saar against its Table 3, 47 stars:
+  -log Mdot inside the envelope for 40 (max 0.005 dex, median 0.002 dex); five rows do not
+  follow from Table 2, eps Eri and V Hya are unexplained; Table 3 uses a mean molecular
+  weight of 1.25, not Eq. 3 below 4700 K. Tests: `tests/unit/test_winds_cranmer_saar.py`,
+  `tests/validation/test_winds_sc07_table8.py`, `tests/validation/test_winds_cs11_table3.py`;
+  figures in `docs/60-validation/figures/winds-*.png`; no docs page yet.
 - 2026-10-03: `jaxstro.numerics.lagrangian_remap` added: split and merge of cells on a
   1D mass-coordinate mesh, shared by hydrax (shock refinement) and stellax (MESA's mesh
   plan, R2/R3 of its split/merge design). Plans are integer half-cell runs with static
