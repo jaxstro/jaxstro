@@ -1,0 +1,101 @@
+{
+ "source": "Schroeder & Cuntz 2007, A&A 465, 593; arXiv:astro-ph/0702172v1",
+ "pdf_sha256": "e3aa7dfb517350e5b3e894a70c39c5e74937ab3c192e27d8f4dee2d367d9b333",
+ "table_7": {
+  "pdf_page": 7,
+  "caption": "Adopted physical parameters for the various stars",
+  "units": {
+   "log_l": "log10(L/Lsun)",
+   "teff_k": "K",
+   "radius_rsun": "Rsun",
+   "mass_msun": "Msun"
+  },
+  "stars": [
+   "alpha Boo",
+   "32 Cyg",
+   "delta Sge",
+   "alpha Sco",
+   "alpha1 Her",
+   "alpha Ori [A]",
+   "alpha Ori [B]"
+  ],
+  "log_l": [
+   "2.23",
+   "3.82",
+   "3.40",
+   "4.76",
+   "3.92",
+   "4.73",
+   "4.81"
+  ],
+  "teff_k": [
+   "4290",
+   "3840",
+   "3600",
+   "3400",
+   "2800",
+   "3340",
+   "3650"
+  ],
+  "radius_rsun": [
+   "23",
+   "184",
+   "129",
+   "703",
+   "387",
+   "695",
+   "637"
+  ],
+  "mass_msun": [
+   "1.10",
+   "7.45",
+   "3.35",
+   "12",
+   "2.15",
+   "10",
+   "10"
+  ]
+ },
+ "table_8": {
+  "pdf_page": 8,
+  "caption": "Observed versus predicted mass-loss rates in log(Msun/yr)",
+  "units": "log10(Mdot / [Msun/yr]), 2 decimals as printed",
+  "note": "R75 uses eta_R = 2e-13 Msun/yr (Reimers coefficient 4e-13 times 0.5); SC05 uses eta = 8e-14 Msun/yr (SC07 eq. 1)",
+  "stars": [
+   "alpha Boo",
+   "32 Cyg",
+   "delta Sge",
+   "alpha Sco",
+   "alpha1 Her",
+   "alpha Ori [A]",
+   "alpha Ori [B]"
+  ],
+  "R75": [
+   "-9.14",
+   "-7.49",
+   "-7.71",
+   "-6.18",
+   "-6.52",
+   "-6.13",
+   "-6.09"
+  ],
+  "SC05": [
+   "-9.38",
+   "-7.63",
+   "-7.94",
+   "-5.81",
+   "-6.23",
+   "-5.71",
+   "-5.60"
+  ],
+  "observed": [
+   "-9.60",
+   "-7.82",
+   "-7.85",
+   "-5.82",
+   "-6.50",
+   "-5.51",
+   "-5.51"
+  ]
+ }
+}

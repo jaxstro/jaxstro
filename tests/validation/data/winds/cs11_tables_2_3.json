@@ -1,0 +1,1060 @@
+{
+ "source": "Cranmer & Saar 2011, ApJ 741, 54; arXiv:1108.4369v1",
+ "pdf_sha256": "8add40931be547e513727586885904e900c19603d4708ad5e6620add72b6a96c",
+ "units": {
+  "teff_k": "K",
+  "log_g": "log10(g / [cm s-2])",
+  "mass_msun": "Msun",
+  "radius_rsun": "Rsun",
+  "luminosity_lsun": "Lsun",
+  "prot_d": "d",
+  "b_star_g": "G",
+  "log_f_h_tr": "log10(erg cm-2 s-1)",
+  "neg_log_mdot": "-log10(Mdot / [Msun/yr])"
+ },
+ "table_2": {
+  "pdf_page": 14,
+  "caption": "Cool star mass loss data"
+ },
+ "table_3": {
+  "pdf_page": 15,
+  "caption": "Theoretical wind properties of cool stars",
+  "note": "log_f_min = -4.000 marks the basal floor f = 1e-4; the last three stars are the paper's test cases outside the intended domain"
+ },
+ "stars": [
+  {
+   "name": "Sun",
+   "table_2": {
+    "teff_k": 5770.0,
+    "log_g": 4.44,
+    "mass_msun": 1.0,
+    "radius_rsun": 1.0,
+    "luminosity_lsun": 1.0,
+    "prot_d": 25.3,
+    "feh": 0.0,
+    "neg_log_mdot_obs": "13.5-13.7"
+   },
+   "table_3": {
+    "rossby": 1.96,
+    "log_f_min": -2.996,
+    "b_star_g": 1513.05,
+    "log_f_h_tr": 6.14,
+    "mdot_hot_over_cold": 19.73,
+    "log_mach_a_tr": -2.42,
+    "neg_log_mdot": 13.44
+   }
+  },
+  {
+   "name": "α Cen A (G2 V)",
+   "table_2": {
+    "teff_k": 5886.0,
+    "log_g": 4.31,
+    "mass_msun": 1.105,
+    "radius_rsun": 1.224,
+    "luminosity_lsun": 1.622,
+    "prot_d": 29.0,
+    "feh": 0.197,
+    "neg_log_mdot_obs": "13.40 (A+B)"
+   },
+   "table_3": {
+    "rossby": 2.074,
+    "log_f_min": -3.078,
+    "b_star_g": 1308.79,
+    "log_f_h_tr": 6.17,
+    "mdot_hot_over_cold": 11.43,
+    "log_mach_a_tr": -2.17,
+    "neg_log_mdot": 13.21
+   }
+  },
+  {
+   "name": "α Cen B (K0 V)",
+   "table_2": {
+    "teff_k": 5473.0,
+    "log_g": 4.54,
+    "mass_msun": 0.934,
+    "radius_rsun": 0.863,
+    "luminosity_lsun": 0.603,
+    "prot_d": 36.2,
+    "feh": 0.23,
+    "neg_log_mdot_obs": "13.40 (A+B)"
+   },
+   "table_3": {
+    "rossby": 1.755,
+    "log_f_min": -2.835,
+    "b_star_g": 1545.97,
+    "log_f_h_tr": 5.62,
+    "mdot_hot_over_cold": 51.73,
+    "log_mach_a_tr": -2.93,
+    "neg_log_mdot": 14.09
+   }
+  },
+  {
+   "name": "70 Oph A (K0 V)",
+   "table_2": {
+    "teff_k": 5300.0,
+    "log_g": 4.52,
+    "mass_msun": 0.89,
+    "radius_rsun": 0.86,
+    "luminosity_lsun": 0.53,
+    "prot_d": 19.7,
+    "feh": 0.04,
+    "neg_log_mdot_obs": "11.70 (A+B)"
+   },
+   "table_3": {
+    "rossby": 0.996,
+    "log_f_min": -2.025,
+    "b_star_g": 1666.45,
+    "log_f_h_tr": 5.99,
+    "mdot_hot_over_cold": 194.1,
+    "log_mach_a_tr": -3.25,
+    "neg_log_mdot": 13.43
+   }
+  },
+  {
+   "name": "70 Oph B (K5 V)",
+   "table_2": {
+    "teff_k": 4390.0,
+    "log_g": 4.65,
+    "mass_msun": 0.73,
+    "radius_rsun": 0.67,
+    "luminosity_lsun": 0.15,
+    "prot_d": 34.0,
+    "feh": 0.04,
+    "neg_log_mdot_obs": "11.70 (A+B)"
+   },
+   "table_3": {
+    "rossby": 1.027,
+    "log_f_min": -2.067,
+    "b_star_g": 2130.57,
+    "log_f_h_tr": 4.55,
+    "mdot_hot_over_cold": 417.3,
+    "log_mach_a_tr": -4.5,
+    "neg_log_mdot": 15.17
+   }
+  },
+  {
+   "name": "ǫ Eri (K4.5 V)",
+   "table_2": {
+    "teff_k": 5094.0,
+    "log_g": 4.6,
+    "mass_msun": 0.83,
+    "radius_rsun": 0.754,
+    "luminosity_lsun": 0.345,
+    "prot_d": 11.7,
+    "feh": -0.097,
+    "neg_log_mdot_obs": "12.22"
+   },
+   "table_3": {
+    "rossby": 0.519,
+    "log_f_min": -1.174,
+    "b_star_g": 1832.8,
+    "log_f_h_tr": 5.97,
+    "mdot_hot_over_cold": 977.4,
+    "log_mach_a_tr": -3.94,
+    "neg_log_mdot": 13.31
+   }
+  },
+  {
+   "name": "61 Cyg A (K5 V)",
+   "table_2": {
+    "teff_k": 4425.0,
+    "log_g": 4.63,
+    "mass_msun": 0.69,
+    "radius_rsun": 0.665,
+    "luminosity_lsun": 0.153,
+    "prot_d": 35.4,
+    "feh": -0.193,
+    "neg_log_mdot_obs": "14.00"
+   },
+   "table_3": {
+    "rossby": 1.107,
+    "log_f_min": -2.173,
+    "b_star_g": 2145.92,
+    "log_f_h_tr": 4.59,
+    "mdot_hot_over_cold": 246.1,
+    "log_mach_a_tr": -4.43,
+    "neg_log_mdot": 15.15
+   }
+  },
+  {
+   "name": "ǫ Ind (K5 V)",
+   "table_2": {
+    "teff_k": 4635.0,
+    "log_g": 4.54,
+    "mass_msun": 0.7,
+    "radius_rsun": 0.745,
+    "luminosity_lsun": 0.231,
+    "prot_d": 22.0,
+    "feh": -0.088,
+    "neg_log_mdot_obs": "14.00"
+   },
+   "table_3": {
+    "rossby": 0.755,
+    "log_f_min": -1.646,
+    "b_star_g": 1941.88,
+    "log_f_h_tr": 5.15,
+    "mdot_hot_over_cold": 551.7,
+    "log_mach_a_tr": -4.22,
+    "neg_log_mdot": 14.25
+   }
+  },
+  {
+   "name": "36 Oph A (K5 V)",
+   "table_2": {
+    "teff_k": 5135.0,
+    "log_g": 4.54,
+    "mass_msun": 0.602,
+    "radius_rsun": 0.69,
+    "luminosity_lsun": 0.299,
+    "prot_d": 20.3,
+    "feh": -0.206,
+    "neg_log_mdot_obs": "12.52 (A+B)"
+   },
+   "table_3": {
+    "rossby": 0.923,
+    "log_f_min": -1.918,
+    "b_star_g": 1927.79,
+    "log_f_h_tr": 5.67,
+    "mdot_hot_over_cold": 228.1,
+    "log_mach_a_tr": -3.63,
+    "neg_log_mdot": 13.84
+   }
+  },
+  {
+   "name": "36 Oph B (K5 V)",
+   "table_2": {
+    "teff_k": 5103.0,
+    "log_g": 4.58,
+    "mass_msun": 0.486,
+    "radius_rsun": 0.59,
+    "luminosity_lsun": 0.213,
+    "prot_d": 22.9,
+    "feh": -0.195,
+    "neg_log_mdot_obs": "12.52 (A+B)"
+   },
+   "table_3": {
+    "rossby": 1.021,
+    "log_f_min": -2.059,
+    "b_star_g": 1973.54,
+    "log_f_h_tr": 5.51,
+    "mdot_hot_over_cold": 173.1,
+    "log_mach_a_tr": -3.66,
+    "neg_log_mdot": 14.16
+   }
+  },
+  {
+   "name": "ξ Boo A (G8 V)",
+   "table_2": {
+    "teff_k": 5551.0,
+    "log_g": 4.57,
+    "mass_msun": 0.86,
+    "radius_rsun": 0.801,
+    "luminosity_lsun": 0.55,
+    "prot_d": 6.2,
+    "feh": -0.122,
+    "neg_log_mdot_obs": "13.00 (A+B)"
+   },
+   "table_3": {
+    "rossby": 0.381,
+    "log_f_min": -0.853,
+    "b_star_g": 1788.75,
+    "log_f_h_tr": 6.69,
+    "mdot_hot_over_cold": 1335.0,
+    "log_mach_a_tr": -3.59,
+    "neg_log_mdot": 12.42
+   }
+  },
+  {
+   "name": "ξ Boo B (K4 V)",
+   "table_2": {
+    "teff_k": 4350.0,
+    "log_g": 4.8,
+    "mass_msun": 0.7,
+    "radius_rsun": 0.55,
+    "luminosity_lsun": 0.0977,
+    "prot_d": 11.5,
+    "feh": -0.122,
+    "neg_log_mdot_obs": "13.00 (A+B)"
+   },
+   "table_3": {
+    "rossby": 0.34,
+    "log_f_min": -0.755,
+    "b_star_g": 2620.92,
+    "log_f_h_tr": 4.83,
+    "mdot_hot_over_cold": 5964.0,
+    "log_mach_a_tr": -5.37,
+    "neg_log_mdot": 14.68
+   }
+  },
+  {
+   "name": "61 Vir (G5 V)",
+   "table_2": {
+    "teff_k": 5560.0,
+    "log_g": 4.39,
+    "mass_msun": 0.946,
+    "radius_rsun": 0.972,
+    "luminosity_lsun": 0.804,
+    "prot_d": 29.0,
+    "feh": -0.002,
+    "neg_log_mdot_obs": "14.22"
+   },
+   "table_3": {
+    "rossby": 1.765,
+    "log_f_min": -2.843,
+    "b_star_g": 1524.08,
+    "log_f_h_tr": 5.99,
+    "mdot_hot_over_cold": 27.96,
+    "log_mach_a_tr": -2.63,
+    "neg_log_mdot": 13.56
+   }
+  },
+  {
+   "name": "δ Eri (K0 IV)",
+   "table_2": {
+    "teff_k": 5025.0,
+    "log_g": 3.75,
+    "mass_msun": 1.122,
+    "radius_rsun": 2.33,
+    "luminosity_lsun": 3.185,
+    "prot_d": 55.3,
+    "feh": 0.069,
+    "neg_log_mdot_obs": "13.10"
+   },
+   "table_3": {
+    "rossby": 1.844,
+    "log_f_min": -2.907,
+    "b_star_g": 1077.96,
+    "log_f_h_tr": 5.77,
+    "mdot_hot_over_cold": 12.04,
+    "log_mach_a_tr": -2.18,
+    "neg_log_mdot": 12.72
+   }
+  },
+  {
+   "name": "α Boo (K1.5 III)",
+   "table_2": {
+    "teff_k": 4290.0,
+    "log_g": 1.76,
+    "mass_msun": 1.1,
+    "radius_rsun": 23.0,
+    "luminosity_lsun": 170.0,
+    "prot_d": 447.0,
+    "feh": -0.53,
+    "neg_log_mdot_obs": "9.60"
+   },
+   "table_3": {
+    "rossby": 4.217,
+    "log_f_min": -4.0,
+    "b_star_g": 411.54,
+    "log_f_h_tr": 5.23,
+    "mdot_hot_over_cold": 0.57,
+    "log_mach_a_tr": -0.31,
+    "neg_log_mdot": 10.33
+   }
+  },
+  {
+   "name": "α Tau (K5 III)",
+   "table_2": {
+    "teff_k": 3898.0,
+    "log_g": 1.33,
+    "mass_msun": 1.5,
+    "radius_rsun": 44.0,
+    "luminosity_lsun": 394.0,
+    "prot_d": 648.0,
+    "feh": -0.18,
+    "neg_log_mdot_obs": "10.83"
+   },
+   "table_3": {
+    "rossby": 4.183,
+    "log_f_min": -4.0,
+    "b_star_g": 270.35,
+    "log_f_h_tr": 5.17,
+    "mdot_hot_over_cold": 0.75,
+    "log_mach_a_tr": 0.11,
+    "neg_log_mdot": 9.88
+   }
+  },
+  {
+   "name": "γ Dra (K5 III)",
+   "table_2": {
+    "teff_k": 3985.0,
+    "log_g": 1.53,
+    "mass_msun": 3.0,
+    "radius_rsun": 49.0,
+    "luminosity_lsun": 535.0,
+    "prot_d": 557.0,
+    "feh": -0.15,
+    "neg_log_mdot_obs": "11.06"
+   },
+   "table_3": {
+    "rossby": 4.097,
+    "log_f_min": -4.0,
+    "b_star_g": 301.38,
+    "log_f_h_tr": 5.24,
+    "mdot_hot_over_cold": 0.85,
+    "log_mach_a_tr": -0.12,
+    "neg_log_mdot": 9.99
+   }
+  },
+  {
+   "name": "HR 6902 (G9 IIb)",
+   "table_2": {
+    "teff_k": 4900.0,
+    "log_g": 1.99,
+    "mass_msun": 3.86,
+    "radius_rsun": 33.0,
+    "luminosity_lsun": 566.0,
+    "prot_d": 220.0,
+    "feh": 0.43,
+    "neg_log_mdot_obs": "10.68"
+   },
+   "table_3": {
+    "rossby": 3.157,
+    "log_f_min": -3.692,
+    "b_star_g": 287.82,
+    "log_f_h_tr": 6.11,
+    "mdot_hot_over_cold": 1.28,
+    "log_mach_a_tr": 0.13,
+    "neg_log_mdot": 9.86
+   }
+  },
+  {
+   "name": "β And (M0 III)",
+   "table_2": {
+    "teff_k": 3742.0,
+    "log_g": 1.55,
+    "mass_msun": 1.5,
+    "radius_rsun": 34.0,
+    "luminosity_lsun": 204.0,
+    "prot_d": 188.0,
+    "feh": -0.04,
+    "neg_log_mdot_obs": "10.19"
+   },
+   "table_3": {
+    "rossby": 1.229,
+    "log_f_min": -2.321,
+    "b_star_g": 311.31,
+    "log_f_h_tr": 5.61,
+    "mdot_hot_over_cold": 0.47,
+    "log_mach_a_tr": -0.85,
+    "neg_log_mdot": 8.86
+   }
+  },
+  {
+   "name": "β UMi (K4 III)",
+   "table_2": {
+    "teff_k": 4040.0,
+    "log_g": 1.27,
+    "mass_msun": 1.3,
+    "radius_rsun": 44.0,
+    "luminosity_lsun": 475.0,
+    "prot_d": 1030.0,
+    "feh": -0.26,
+    "neg_log_mdot_obs": "10.01"
+   },
+   "table_3": {
+    "rossby": 6.96,
+    "log_f_min": -4.0,
+    "b_star_g": 262.45,
+    "log_f_h_tr": 5.32,
+    "mdot_hot_over_cold": 0.85,
+    "log_mach_a_tr": 0.28,
+    "neg_log_mdot": 9.72
+   }
+  },
+  {
+   "name": "µ UMa (M0 III)",
+   "table_2": {
+    "teff_k": 3700.0,
+    "log_g": 0.69,
+    "mass_msun": 1.5,
+    "radius_rsun": 92.0,
+    "luminosity_lsun": 1430.0,
+    "prot_d": 488.0,
+    "feh": 0.0,
+    "neg_log_mdot_obs": "8.92"
+   },
+   "table_3": {
+    "rossby": 2.182,
+    "log_f_min": -3.152,
+    "b_star_g": 165.83,
+    "log_f_h_tr": 5.81,
+    "mdot_hot_over_cold": 0.63,
+    "log_mach_a_tr": 0.68,
+    "neg_log_mdot": 7.93
+   }
+  },
+  {
+   "name": "α TrA (K2 II-III)",
+   "table_2": {
+    "teff_k": 4150.0,
+    "log_g": 1.5,
+    "mass_msun": 23.7,
+    "radius_rsun": 143.0,
+    "luminosity_lsun": 5500.0,
+    "prot_d": 888.0,
+    "feh": -0.06,
+    "neg_log_mdot_obs": "9.77"
+   },
+   "table_3": {
+    "rossby": 7.01,
+    "log_f_min": -4.0,
+    "b_star_g": 270.87,
+    "log_f_h_tr": 5.55,
+    "mdot_hot_over_cold": 1.25,
+    "log_mach_a_tr": -0.13,
+    "neg_log_mdot": 9.32
+   }
+  },
+  {
+   "name": "λ Vel (K4 Ib-II)",
+   "table_2": {
+    "teff_k": 3820.0,
+    "log_g": 0.64,
+    "mass_msun": 7.0,
+    "radius_rsun": 210.0,
+    "luminosity_lsun": 8510.0,
+    "prot_d": 1250.0,
+    "feh": 0.23,
+    "neg_log_mdot_obs": "8.52"
+   },
+   "table_3": {
+    "rossby": 5.808,
+    "log_f_min": -4.0,
+    "b_star_g": 136.66,
+    "log_f_h_tr": 5.67,
+    "mdot_hot_over_cold": 2.15,
+    "log_mach_a_tr": 1.05,
+    "neg_log_mdot": 8.47
+   }
+  },
+  {
+   "name": "BD +01 3070 (RGB)",
+   "table_2": {
+    "teff_k": 5130.0,
+    "log_g": 2.7,
+    "mass_msun": 0.749,
+    "radius_rsun": 6.4,
+    "luminosity_lsun": 25.6,
+    "prot_d": 50.9,
+    "feh": -1.85,
+    "neg_log_mdot_obs": "8.76"
+   },
+   "table_3": {
+    "rossby": 1.122,
+    "log_f_min": -2.192,
+    "b_star_g": 792.36,
+    "log_f_h_tr": 6.49,
+    "mdot_hot_over_cold": 2.36,
+    "log_mach_a_tr": -1.48,
+    "neg_log_mdot": 10.14
+   }
+  },
+  {
+   "name": "BD +05 3098 (RGB)",
+   "table_2": {
+    "teff_k": 4930.0,
+    "log_g": 2.0,
+    "mass_msun": 0.746,
+    "radius_rsun": 14.3,
+    "luminosity_lsun": 109.0,
+    "prot_d": 109.0,
+    "feh": -2.4,
+    "neg_log_mdot_obs": "8.91"
+   },
+   "table_3": {
+    "rossby": 1.6,
+    "log_f_min": -2.7,
+    "b_star_g": 553.26,
+    "log_f_h_tr": 6.37,
+    "mdot_hot_over_cold": 0.5,
+    "log_mach_a_tr": -0.63,
+    "neg_log_mdot": 9.08
+   }
+  },
+  {
+   "name": "BD +09 2574 (RGB)",
+   "table_2": {
+    "teff_k": 4860.0,
+    "log_g": 2.1,
+    "mass_msun": 0.753,
+    "radius_rsun": 12.8,
+    "luminosity_lsun": 82.5,
+    "prot_d": 204.0,
+    "feh": -1.95,
+    "neg_log_mdot_obs": "8.94"
+   },
+   "table_3": {
+    "rossby": 3.001,
+    "log_f_min": -3.618,
+    "b_star_g": 632.02,
+    "log_f_h_tr": 5.74,
+    "mdot_hot_over_cold": 0.49,
+    "log_mach_a_tr": -0.62,
+    "neg_log_mdot": 10.17
+   }
+  },
+  {
+   "name": "BD +09 2870 (RGB)",
+   "table_2": {
+    "teff_k": 4600.0,
+    "log_g": 1.4,
+    "mass_msun": 0.864,
+    "radius_rsun": 30.7,
+    "luminosity_lsun": 381.0,
+    "prot_d": 235.0,
+    "feh": -2.37,
+    "neg_log_mdot_obs": "8.43"
+   },
+   "table_3": {
+    "rossby": 2.249,
+    "log_f_min": -3.196,
+    "b_star_g": 476.21,
+    "log_f_h_tr": 6.0,
+    "mdot_hot_over_cold": 0.37,
+    "log_mach_a_tr": -0.17,
+    "neg_log_mdot": 8.68
+   }
+  },
+  {
+   "name": "BD +10 2495 (RGB)",
+   "table_2": {
+    "teff_k": 4920.0,
+    "log_g": 2.12,
+    "mass_msun": 0.723,
+    "radius_rsun": 12.3,
+    "luminosity_lsun": 80.0,
+    "prot_d": 156.0,
+    "feh": -1.83,
+    "neg_log_mdot_obs": "9.06"
+   },
+   "table_3": {
+    "rossby": 2.39,
+    "log_f_min": -3.284,
+    "b_star_g": 602.67,
+    "log_f_h_tr": 6.01,
+    "mdot_hot_over_cold": 0.51,
+    "log_mach_a_tr": -0.62,
+    "neg_log_mdot": 9.83
+   }
+  },
+  {
+   "name": "BD +12 2547 (AGB)",
+   "table_2": {
+    "teff_k": 4610.0,
+    "log_g": 1.5,
+    "mass_msun": 0.78,
+    "radius_rsun": 26.0,
+    "luminosity_lsun": 275.0,
+    "prot_d": 265.0,
+    "feh": -0.72,
+    "neg_log_mdot_obs": "8.15"
+   },
+   "table_3": {
+    "rossby": 2.657,
+    "log_f_min": -3.439,
+    "b_star_g": 378.07,
+    "log_f_h_tr": 5.98,
+    "mdot_hot_over_cold": 0.6,
+    "log_mach_a_tr": 0.1,
+    "neg_log_mdot": 9.2
+   }
+  },
+  {
+   "name": "BD +17 3248 (RHB)",
+   "table_2": {
+    "teff_k": 5250.0,
+    "log_g": 2.21,
+    "mass_msun": 0.458,
+    "radius_rsun": 8.8,
+    "luminosity_lsun": 53.1,
+    "prot_d": 64.8,
+    "feh": -2.02,
+    "neg_log_mdot_obs": "8.95"
+   },
+   "table_3": {
+    "rossby": 1.259,
+    "log_f_min": -2.355,
+    "b_star_g": 493.93,
+    "log_f_h_tr": 6.81,
+    "mdot_hot_over_cold": 0.65,
+    "log_mach_a_tr": -0.53,
+    "neg_log_mdot": 9.05
+   }
+  },
+  {
+   "name": "BD +18 2757 (AGB)",
+   "table_2": {
+    "teff_k": 4840.0,
+    "log_g": 1.43,
+    "mass_msun": 0.446,
+    "radius_rsun": 21.3,
+    "luminosity_lsun": 225.0,
+    "prot_d": 127.0,
+    "feh": -2.19,
+    "neg_log_mdot_obs": "8.24"
+   },
+   "table_3": {
+    "rossby": 1.4,
+    "log_f_min": -2.508,
+    "b_star_g": 384.43,
+    "log_f_h_tr": 6.55,
+    "mdot_hot_over_cold": 0.32,
+    "log_mach_a_tr": -0.03,
+    "neg_log_mdot": 8.05
+   }
+  },
+  {
+   "name": "BD +18 2976 (RGB)",
+   "table_2": {
+    "teff_k": 4550.0,
+    "log_g": 1.3,
+    "mass_msun": 0.769,
+    "radius_rsun": 32.5,
+    "luminosity_lsun": 408.0,
+    "prot_d": 248.0,
+    "feh": -2.4,
+    "neg_log_mdot_obs": "7.65"
+   },
+   "table_3": {
+    "rossby": 2.218,
+    "log_f_min": -3.175,
+    "b_star_g": 464.1,
+    "log_f_h_tr": 5.96,
+    "mdot_hot_over_cold": 0.32,
+    "log_mach_a_tr": -0.12,
+    "neg_log_mdot": 8.54
+   }
+  },
+  {
+   "name": "BD -03 5215 (RHB)",
+   "table_2": {
+    "teff_k": 5420.0,
+    "log_g": 2.6,
+    "mass_msun": 0.884,
+    "radius_rsun": 7.8,
+    "luminosity_lsun": 47.4,
+    "prot_d": 42.5,
+    "feh": -1.66,
+    "neg_log_mdot_obs": "8.68"
+   },
+   "table_3": {
+    "rossby": 1.095,
+    "log_f_min": -2.157,
+    "b_star_g": 583.84,
+    "log_f_h_tr": 7.06,
+    "mdot_hot_over_cold": 1.91,
+    "log_mach_a_tr": -0.9,
+    "neg_log_mdot": 9.36
+   }
+  },
+  {
+   "name": "HD 083212 (RGB)",
+   "table_2": {
+    "teff_k": 4550.0,
+    "log_g": 1.4,
+    "mass_msun": 0.663,
+    "radius_rsun": 26.9,
+    "luminosity_lsun": 280.0,
+    "prot_d": 146.0,
+    "feh": -1.49,
+    "neg_log_mdot_obs": "8.14"
+   },
+   "table_3": {
+    "rossby": 1.361,
+    "log_f_min": -2.467,
+    "b_star_g": 464.86,
+    "log_f_h_tr": 6.2,
+    "mdot_hot_over_cold": 0.23,
+    "log_mach_a_tr": -0.44,
+    "neg_log_mdot": 8.07
+   }
+  },
+  {
+   "name": "HD 101063 (SGB)",
+   "table_2": {
+    "teff_k": 5070.0,
+    "log_g": 3.4,
+    "mass_msun": 1.19,
+    "radius_rsun": 3.6,
+    "luminosity_lsun": 7.73,
+    "prot_d": 28.6,
+    "feh": -1.13,
+    "neg_log_mdot_obs": "9.56"
+   },
+   "table_3": {
+    "rossby": 0.813,
+    "log_f_min": -1.744,
+    "b_star_g": 1312.86,
+    "log_f_h_tr": 6.26,
+    "mdot_hot_over_cold": 40.43,
+    "log_mach_a_tr": -2.65,
+    "neg_log_mdot": 11.31
+   }
+  },
+  {
+   "name": "HD 107752 (AGB)",
+   "table_2": {
+    "teff_k": 4750.0,
+    "log_g": 1.7,
+    "mass_msun": 0.838,
+    "radius_rsun": 21.4,
+    "luminosity_lsun": 210.0,
+    "prot_d": 185.0,
+    "feh": -2.88,
+    "neg_log_mdot_obs": "8.24"
+   },
+   "table_3": {
+    "rossby": 2.171,
+    "log_f_min": -3.145,
+    "b_star_g": 524.6,
+    "log_f_h_tr": 6.08,
+    "mdot_hot_over_cold": 0.42,
+    "log_mach_a_tr": -0.37,
+    "neg_log_mdot": 9.05
+   }
+  },
+  {
+   "name": "HD 110885 (RHB)",
+   "table_2": {
+    "teff_k": 5330.0,
+    "log_g": 2.5,
+    "mass_msun": 0.757,
+    "radius_rsun": 8.1,
+    "luminosity_lsun": 47.8,
+    "prot_d": 39.3,
+    "feh": -1.44,
+    "neg_log_mdot_obs": "8.66"
+   },
+   "table_3": {
+    "rossby": 0.909,
+    "log_f_min": -1.897,
+    "b_star_g": 575.05,
+    "log_f_h_tr": 7.06,
+    "mdot_hot_over_cold": 2.02,
+    "log_mach_a_tr": -0.97,
+    "neg_log_mdot": 9.17
+   }
+  },
+  {
+   "name": "HD 111721 (RGB)",
+   "table_2": {
+    "teff_k": 5080.0,
+    "log_g": 2.35,
+    "mass_msun": 0.46,
+    "radius_rsun": 7.5,
+    "luminosity_lsun": 33.8,
+    "prot_d": 74.5,
+    "feh": -1.26,
+    "neg_log_mdot_obs": "9.20"
+   },
+   "table_3": {
+    "rossby": 1.379,
+    "log_f_min": -2.486,
+    "b_star_g": 609.98,
+    "log_f_h_tr": 6.42,
+    "mdot_hot_over_cold": 0.61,
+    "log_mach_a_tr": -0.91,
+    "neg_log_mdot": 9.64
+   }
+  },
+  {
+   "name": "HD 115444 (RGB)",
+   "table_2": {
+    "teff_k": 4750.0,
+    "log_g": 1.62,
+    "mass_msun": 0.584,
+    "radius_rsun": 19.6,
+    "luminosity_lsun": 176.0,
+    "prot_d": 169.0,
+    "feh": -2.77,
+    "neg_log_mdot_obs": "8.56"
+   },
+   "table_3": {
+    "rossby": 1.919,
+    "log_f_min": -2.965,
+    "b_star_g": 491.45,
+    "log_f_h_tr": 6.14,
+    "mdot_hot_over_cold": 0.34,
+    "log_mach_a_tr": -0.31,
+    "neg_log_mdot": 8.82
+   }
+  },
+  {
+   "name": "HD 119516 (RHB)",
+   "table_2": {
+    "teff_k": 5440.0,
+    "log_g": 2.37,
+    "mass_msun": 0.626,
+    "radius_rsun": 8.6,
+    "luminosity_lsun": 58.4,
+    "prot_d": 39.8,
+    "feh": -2.5,
+    "neg_log_mdot_obs": "8.38"
+   },
+   "table_3": {
+    "rossby": 0.945,
+    "log_f_min": -1.95,
+    "b_star_g": 483.08,
+    "log_f_h_tr": 7.24,
+    "mdot_hot_over_cold": 1.29,
+    "log_mach_a_tr": -0.62,
+    "neg_log_mdot": 8.8
+   }
+  },
+  {
+   "name": "HD 121135 (AGB)",
+   "table_2": {
+    "teff_k": 4925.0,
+    "log_g": 1.9,
+    "mass_msun": 0.789,
+    "radius_rsun": 16.5,
+    "luminosity_lsun": 144.0,
+    "prot_d": 76.3,
+    "feh": -1.57,
+    "neg_log_mdot_obs": "8.23"
+   },
+   "table_3": {
+    "rossby": 1.071,
+    "log_f_min": -2.126,
+    "b_star_g": 502.44,
+    "log_f_h_tr": 6.68,
+    "mdot_hot_over_cold": 0.6,
+    "log_mach_a_tr": -0.68,
+    "neg_log_mdot": 8.47
+   }
+  },
+  {
+   "name": "HD 122956 (RGB)",
+   "table_2": {
+    "teff_k": 4600.0,
+    "log_g": 1.35,
+    "mass_msun": 0.447,
+    "radius_rsun": 23.4,
+    "luminosity_lsun": 221.0,
+    "prot_d": 130.0,
+    "feh": -1.78,
+    "neg_log_mdot_obs": "8.03"
+   },
+   "table_3": {
+    "rossby": 1.218,
+    "log_f_min": -2.309,
+    "b_star_g": 444.03,
+    "log_f_h_tr": 6.27,
+    "mdot_hot_over_cold": 0.19,
+    "log_mach_a_tr": -0.38,
+    "neg_log_mdot": 7.88
+   }
+  },
+  {
+   "name": "HD 135148 (RGB)",
+   "table_2": {
+    "teff_k": 4275.0,
+    "log_g": 0.8,
+    "mass_msun": 0.239,
+    "radius_rsun": 32.2,
+    "luminosity_lsun": 312.0,
+    "prot_d": 164.0,
+    "feh": -1.9,
+    "neg_log_mdot_obs": "7.83"
+   },
+   "table_3": {
+    "rossby": 1.033,
+    "log_f_min": -2.075,
+    "b_star_g": 394.38,
+    "log_f_h_tr": 5.99,
+    "mdot_hot_over_cold": 0.07,
+    "log_mach_a_tr": -0.25,
+    "neg_log_mdot": 6.98
+   }
+  },
+  {
+   "name": "HD 195636 (RHB)",
+   "table_2": {
+    "teff_k": 5370.0,
+    "log_g": 2.17,
+    "mass_msun": 0.442,
+    "radius_rsun": 9.1,
+    "luminosity_lsun": 62.1,
+    "prot_d": 16.9,
+    "feh": -2.83,
+    "neg_log_mdot_obs": "8.05"
+   },
+   "table_3": {
+    "rossby": 0.35,
+    "log_f_min": -0.779,
+    "b_star_g": 435.75,
+    "log_f_h_tr": 7.64,
+    "mdot_hot_over_cold": 3.38,
+    "log_mach_a_tr": -0.88,
+    "neg_log_mdot": 7.9
+   }
+  },
+  {
+   "name": "EV Lac (M3.5 V)",
+   "table_2": {
+    "teff_k": 3168.0,
+    "log_g": 4.8,
+    "mass_msun": 0.315,
+    "radius_rsun": 0.369,
+    "luminosity_lsun": 0.0124,
+    "prot_d": 4.38,
+    "feh": -0.2,
+    "neg_log_mdot_obs": "13.70"
+   },
+   "table_3": {
+    "rossby": 0.0706,
+    "log_f_min": -0.313,
+    "b_star_g": 3005.25,
+    "log_f_h_tr": 2.72,
+    "mdot_hot_over_cold": 2641.0,
+    "log_mach_a_tr": -8.15,
+    "neg_log_mdot": 17.78
+   }
+  },
+  {
+   "name": "V Hya (N6, AGB)",
+   "table_2": {
+    "teff_k": 2160.0,
+    "log_g": -0.89,
+    "mass_msun": 4.2,
+    "radius_rsun": 945.0,
+    "luminosity_lsun": 17540.0,
+    "prot_d": 576.0,
+    "feh": 0.1,
+    "neg_log_mdot_obs": "5.12"
+   },
+   "table_3": {
+    "rossby": 0.609,
+    "log_f_min": -1.367,
+    "b_star_g": 12.39,
+    "log_f_h_tr": 6.53,
+    "mdot_hot_over_cold": 1.32,
+    "log_mach_a_tr": 1.99,
+    "neg_log_mdot": 4.34
+   }
+  },
+  {
+   "name": "89 Her (F2 Ib)",
+   "table_2": {
+    "teff_k": 6550.0,
+    "log_g": 0.6,
+    "mass_msun": 0.61,
+    "radius_rsun": 64.8,
+    "luminosity_lsun": 6970.0,
+    "prot_d": 143.0,
+    "feh": -0.41,
+    "neg_log_mdot_obs": "8.00"
+   },
+   "table_3": {
+    "rossby": 27.12,
+    "log_f_min": -4.0,
+    "b_star_g": 43.59,
+    "log_f_h_tr": 1.92,
+    "mdot_hot_over_cold": 0.05,
+    "log_mach_a_tr": -1.11,
+    "neg_log_mdot": 11.15
+   }
+  }
+ ]
+}
