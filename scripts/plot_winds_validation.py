@@ -89,9 +89,18 @@ def figure_sc05() -> Path:
         lw=1.2,
         label=r"jaxstro $\dot M_{\rm SC05}$, $\eta=8\times10^{-14}\,M_\odot\,{\rm yr}^{-1}$; bars: printed-digit envelope",
     )
+    offsets = {
+        "alpha Sco": (-62, -4),
+        "alpha Ori [A]": (8, -14),
+        "alpha Ori [B]": (8, 4),
+    }
     for n, xr, yp in zip(names, ref, pred):
         ax.annotate(
-            n, (xr, yp), textcoords="offset points", xytext=(6, -12), fontsize=8
+            n,
+            (xr, yp),
+            textcoords="offset points",
+            xytext=offsets.get(n, (6, -12)),
+            fontsize=8,
         )
     ax.set_ylabel(r"jaxstro $\log_{10}\dot M\ [M_\odot\,{\rm yr}^{-1}]$")
     ax.set_xlim(lo, hi)
