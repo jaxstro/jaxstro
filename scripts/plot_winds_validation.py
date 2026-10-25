@@ -1,10 +1,13 @@
 """Figures for the wind-law V2 comparisons, written to docs/60-validation/figures/.
 
-    .venv/bin/python scripts/plot_winds_validation.py sc05
+    .venv/bin/python scripts/plot_winds_validation.py sc05|cs11|all
 
 sc05: jaxstro.winds.schroeder_cuntz05_mdot (eta = 8e-14 Msun/yr) against Schroeder & Cuntz 2007
 (arXiv:astro-ph/0702172v1) Table 8, SC05 row, from the L, T_eff, R, M of its Table 7. Top: predicted against
 printed log10 Mdot; bottom: residual with the printed-digit envelope of tests/validation/test_winds_sc07_table8.py.
+cs11: jaxstro.winds.cranmer_saar11_wind against Cranmer & Saar 2011 (arXiv:1108.4369v1) Table 3 for 47 stars from
+the inputs of its Table 2 (the comparison of tests/validation/_winds_tables.py): -log10 Mdot and log10 F_H,TR,
+predicted against printed with residuals and the printed-digit envelope.
 Data: tests/validation/data/winds (scripts/build_winds_fixtures.py). Each figure carries the run time and the
 commit of the code that produced it.
 """
@@ -29,6 +32,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from jaxstro.winds import SC05_ETA_FIT_MSUN_PER_YR, schroeder_cuntz05_mdot  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tests.validation import _winds_tables as tables  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "tests" / "validation" / "data" / "winds"
@@ -136,7 +142,123 @@ def figure_sc05() -> Path:
     return out
 
 
+GREEK = {
+    "α": "alpha",
+    "β": "beta",
+    "γ": "gamma",
+    "δ": "delta",
+    "ξ": "xi",
+    "λ": "lambda",
+    "µ": "mu",
+    "ǫ": "eps",
+}
+INPUT_MISMATCH = {"alpha Cen A", "alpha Cen B", "61 Cyg A", "61 Vir", "delta Eri"}
+
+
+def _short(name: str) -> str:
+    out = name.split(" (")[0]
+    for greek, ascii_name in GREEK.items():
+        out = out.replace(greek, ascii_name)
+    return out
+
+
+def figure_cs11() -> Path:
+    stars = tables.load()
+    names = [_short(s["name"]) for s in stars]
+    mu125 = tables.compare(stars, mu=1.25)["B"]
+    eq3 = tables.compare(stars)["B"]
+    panels = (
+        (3, r"$-\log_{10}\dot M\ [M_\odot\,{\rm yr}^{-1}]$", "-log Mdot"),
+        (0, r"$\log_{10}F_{\rm H,TR}\ [{\rm erg\,cm^{-2}\,s^{-1}}]$", "log F_H,TR"),
+    )
+    fig, axes = plt.subplots(2, 2, figsize=(12.5, 8), height_ratios=(3, 1.6))
+    for col, (k, label, short) in enumerate(panels):
+        ax, bx = axes[0, col], axes[1, col]
+        res, env, ref, ours = (a[:, k] for a in mu125)
+        res3, ours3 = eq3[0][:, k], eq3[3][:, k]
+        outside = ~(np.abs(res) <= env)
+        mism = np.array([n in INPUT_MISMATCH for n in names])
+        classes = (
+            (~outside, "C0", "o", "inside the printed-digit envelope"),
+            (outside & mism, "C1", "s", "outside: input mismatch (also fails Stage A)"),
+            (outside & ~mism, "C3", "X", "outside: unexplained"),
+        )
+        lo, hi = ref.min() - 0.5, ref.max() + 0.5
+        ax.plot([lo, hi], [lo, hi], color="0.55", lw=1, label="prediction = Table 3")
+        ax.plot(
+            ref,
+            ours3,
+            "o",
+            mfc="none",
+            mec="0.45",
+            ms=7,
+            lw=0,
+            label="Eq. 3 as printed, mean molecular weight 1.25 to 2.25",
+        )
+        bx.axhline(0.0, color="0.55", lw=1)
+        bx.plot(ref, res3, "o", mfc="none", mec="0.45", ms=7, lw=0)
+        for sel, color, marker, text in classes:
+            ax.plot(
+                ref[sel],
+                ours[sel],
+                marker,
+                color=color,
+                ms=6,
+                lw=0,
+                label=f"{text} (n={int(sel.sum())})",
+            )
+            bx.errorbar(
+                ref[sel],
+                res[sel],
+                yerr=env[sel],
+                fmt=marker,
+                color=color,
+                ms=5,
+                capsize=2,
+                lw=0.9,
+            )
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
+        ax.set_ylabel("jaxstro " + label)
+        bx.set_xlim(lo, hi)
+        bx.set_ylim(-0.3, 0.3)
+        bx.set_xlabel("Table 3 " + label)
+        bx.set_ylabel("jaxstro minus Table 3 [dex]")
+        inside = ~outside
+        i = int(np.argmax(np.abs(res)))
+        bx.set_title(
+            f"{short}: {int(inside.sum())}/47 inside the envelope (max |res| {np.max(np.abs(res[inside])):.4f}, "
+            f"median {np.median(np.abs(res[inside])):.4f} dex); all 47: max {np.max(np.abs(res)):.3f} "
+            f"({names[i]}), median {np.median(np.abs(res)):.4f} dex",
+            fontsize=7.5,
+        )
+        for sel in (outside & mism, outside & ~mism):
+            for j in np.flatnonzero(sel):
+                ax.annotate(
+                    names[j],
+                    (ref[j], ours[j]),
+                    textcoords="offset points",
+                    xytext=(5, -9),
+                    fontsize=6.5,
+                )
+    axes[0, 0].legend(
+        loc="upper left",
+        fontsize=7,
+        title="Reference: Cranmer & Saar 2011, Table 3 (arXiv:1108.4369v1);\n"
+        "inputs: its Table 2; rho_* from Table 3 B_*; mu = 1.25 (filled), Eq. 3 (open)",
+        title_fontsize=7,
+    )
+    fig.text(0.01, 0.005, run_stamp(), fontsize=7, color="0.35")
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    out = FIGURES / "winds-cs11-table3.png"
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=140)
+    return out
+
+
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     if which in ("sc05", "all"):
         print(figure_sc05())
+    if which in ("cs11", "all"):
+        print(figure_cs11())

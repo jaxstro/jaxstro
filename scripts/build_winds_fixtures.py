@@ -112,6 +112,10 @@ ROW3 = re.compile(
 )
 
 
+ROW2_VALUES = ("teff", "logg", "m", "r", "l", "prot", "feh", "mdot")
+ROW3_VALUES = ("ro", "logf", "b", "logfh", "ratio", "logma", "mdot")
+
+
 def parse_rows(text, pattern):
     return [m.groupdict() for m in map(pattern.match, text.splitlines()) if m]
 
@@ -144,6 +148,11 @@ def build_cs11(pdf):
                     "mdot_hot_over_cold": float(b["ratio"]),
                     "log_mach_a_tr": float(b["logma"]),
                     "neg_log_mdot": float(b["mdot"]),
+                },
+                # The digits as printed: the last digit sets the rounding bound of each value.
+                "printed": {
+                    "table_2": {k: a[k] for k in ROW2_VALUES},
+                    "table_3": {k: b[k] for k in ROW3_VALUES},
                 },
             }
         )

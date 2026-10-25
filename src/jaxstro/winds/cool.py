@@ -351,6 +351,8 @@ def cranmer_saar11_wind(
     alpha0: ArrayLike = CS11_ALPHA_0,
     h: ArrayLike = CS11_H,
     theta: ArrayLike = CS11_THETA,
+    f_open: ArrayLike | None = None,
+    mean_molecular_weight: ArrayLike | None = None,
 ) -> CranmerSaar11Wind:
     """Cranmer & Saar (2011) mass-loss rate of a cool star, Eq. 35, for one star.
 
@@ -371,6 +373,14 @@ def cranmer_saar11_wind(
         giant_tau_exponent: p of the turnover-time factor (g_sun/g)^p, applied for
             g < g_sun only.
         alpha0, h, theta: the Sun-calibrated constants of the standard model.
+        f_open: open-flux filling factor f_*; ``None`` takes it from the Rossby number
+            (Eqs. 36 and 38 with the basal floor). A value replaces that closure, as
+            when the paper treats f_* as a free parameter (Sect. 5.2); ``rossby`` is
+            still returned from P_rot. Whether it is given is a static choice.
+        mean_molecular_weight: mu of Eqs. 4 and 5; ``None`` takes the fit of Eq. 3. The
+            values of the paper's Table 3 follow from mu = 1.25 at every T_eff, not from
+            Eq. 3 below 4200 K (tests/validation/test_winds_cs11_table3.py); a static
+            choice like ``f_open``.
     """
     rad_cm = jnp.asarray(radius, float) * RSUN_CM
     gm = G_CGS * jnp.asarray(mass, float) * MSUN_G
@@ -378,7 +388,11 @@ def cranmer_saar11_wind(
     rho_star = jnp.asarray(rho_photosphere, float)
     g = gm / rad_cm**2  # Eq. 1
     v_esc = jnp.sqrt(2.0 * gm / rad_cm)
-    mu = cs11_mean_molecular_weight(teff_k)
+    mu = (
+        cs11_mean_molecular_weight(teff_k)
+        if mean_molecular_weight is None
+        else jnp.asarray(mean_molecular_weight, float)
+    )
     h_star = K_B * teff_k / (mu * _M_H_G * g)  # Eq. 4
     b_eq = jnp.sqrt(8.0 * jnp.pi * rho_star * K_B * teff_k / (mu * _M_H_G))  # Eq. 5
     b_star = _CS11_B_OVER_BEQ * b_eq
@@ -389,7 +403,9 @@ def cranmer_saar11_wind(
         _G_SUN_CGS / g, 1.0
     ) ** jnp.asarray(giant_tau_exponent, float)
     rossby = jnp.asarray(prot, float) / tau_c
-    f_star = cs11_filling_factor(rossby)
+    f_star = (
+        cs11_filling_factor(rossby) if f_open is None else jnp.asarray(f_open, float)
+    )
     lam_max = cs11_lambda_max(feh)
     mdot_hot, mach_tr, f_h, rho_tr, refl = _hot_wind(
         rad_cm, v_esc, rho_star, b_star, f_a_star, v_perp, h_star, f_star, lam_max,
