@@ -103,8 +103,18 @@ def _num(stars, table, key):
     return np.array([float(s["printed"][table][key]) for s in stars])
 
 
+# Table 2 prints the Sun's R, M, L and [Fe/H] as 1, 1, 1 and 0: exact by definition, not rounded.
+EXACT_FOR_SUN = ("r", "m", "l", "feh")
+
+
 def _half(stars, table, key):
-    return np.array([half_ulp(s["printed"][table][key]) for s in stars])
+    exact = table == "table_2" and key in EXACT_FOR_SUN
+    return np.array(
+        [
+            0.0 if exact and s["name"] == "Sun" else half_ulp(s["printed"][table][key])
+            for s in stars
+        ]
+    )
 
 
 def compare(stars=None, mu=None):

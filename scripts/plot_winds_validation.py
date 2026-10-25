@@ -227,20 +227,21 @@ def figure_cs11() -> Path:
         inside = ~outside
         i = int(np.argmax(np.abs(res)))
         bx.set_title(
-            f"{short}: {int(inside.sum())}/47 inside the envelope (max |res| {np.max(np.abs(res[inside])):.4f}, "
-            f"median {np.median(np.abs(res[inside])):.4f} dex); all 47: max {np.max(np.abs(res)):.3f} "
-            f"({names[i]}), median {np.median(np.abs(res)):.4f} dex",
+            f"{short}: {int(inside.sum())}/47 inside the envelope, max |res| "
+            f"{np.max(np.abs(res[inside])):.4f}, median {np.median(np.abs(res[inside])):.4f} dex\n"
+            f"all 47: max |res| {np.max(np.abs(res)):.3f} ({names[i]}), "
+            f"median {np.median(np.abs(res)):.4f} dex",
             fontsize=7.5,
         )
-        for sel in (outside & mism, outside & ~mism):
-            for j in np.flatnonzero(sel):
-                ax.annotate(
-                    names[j],
-                    (ref[j], ours[j]),
-                    textcoords="offset points",
-                    xytext=(5, -9),
-                    fontsize=6.5,
-                )
+        flagged = np.flatnonzero(outside)
+        for rank, j in enumerate(flagged[np.argsort(ref[flagged])]):
+            bx.annotate(
+                names[j],
+                (ref[j], res[j]),
+                textcoords="offset points",
+                xytext=(6, 8 if rank % 2 else -12),
+                fontsize=6.5,
+            )
     axes[0, 0].legend(
         loc="upper left",
         fontsize=7,
