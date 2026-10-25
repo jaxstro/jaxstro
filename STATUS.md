@@ -13,7 +13,10 @@ Updated: 2026-10-24
   follow from Table 2, eps Eri and V Hya are unexplained; Table 3 uses a mean molecular
   weight of 1.25, not Eq. 3 below 4700 K. Tests: `tests/unit/test_winds_cranmer_saar.py`,
   `tests/validation/test_winds_sc07_table8.py`, `tests/validation/test_winds_cs11_table3.py`;
-  figures in `docs/60-validation/figures/winds-*.png`; no docs page yet.
+  figures in `docs/60-validation/figures/winds-*.png`; no docs page yet. Stages (Anna
+  2026-10-24, popup "V1, V2 open on eps Eri"): Schroeder & Cuntz eq. 4 at V2; Cranmer & Saar
+  at V1, V2 open until eps Eri's offset is attributed (V Hya, 2160 K, lies outside the law's
+  stated range; the five rows traced to Table 2 vs Table 3 count as attributed).
 - 2026-10-03: `jaxstro.numerics.lagrangian_remap` added: split and merge of cells on a
   1D mass-coordinate mesh, shared by hydrax (shock refinement) and stellax (MESA's mesh
   plan, R2/R3 of its split/merge design). Plans are integer half-cell runs with static
