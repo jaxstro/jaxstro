@@ -23,7 +23,9 @@ from jaxstro.winds.cool import REIMERS_COEFFICIENT_MSUN_PER_YR
 BLOECKER95_COEFFICIENT: float = 4.83e-9
 
 
-def bloecker95_mdot(luminosity: ArrayLike, radius: ArrayLike, mass: ArrayLike, *, eta: ArrayLike) -> Array:
+def bloecker95_mdot(
+    luminosity: ArrayLike, radius: ArrayLike, mass: ArrayLike, *, eta: ArrayLike
+) -> Array:
     """Bloecker mass-loss rate [Msun/yr]: ``eta * 4.83e-9 M^-2.1 L^2.7 * 4e-13 L R / M``.
 
     Args:
@@ -34,4 +36,10 @@ def bloecker95_mdot(luminosity: ArrayLike, radius: ArrayLike, mass: ArrayLike, *
     rad = jnp.asarray(radius, float)
     mas = jnp.asarray(mass, float)
     reimers_unit = REIMERS_COEFFICIENT_MSUN_PER_YR * lum * rad / mas
-    return jnp.asarray(eta, float) * BLOECKER95_COEFFICIENT * mas ** -2.1 * lum ** 2.7 * reimers_unit
+    return (
+        jnp.asarray(eta, float)
+        * BLOECKER95_COEFFICIENT
+        * mas**-2.1
+        * lum**2.7
+        * reimers_unit
+    )
