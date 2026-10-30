@@ -41,16 +41,66 @@ def test_default_path_creates_and_applies_the_directory(tmp_path) -> None:
     assert (tmp_path / "xla_compilation_cache").is_dir()
 
 
-def test_the_cache_has_a_size_limit():
-    """The shared cache evicts above CACHE_MAX_BYTES (2026-10-04: unlimited, it reached 125 GB)."""
-    import importlib.util
+def test_no_jax_size_limit_is_set(tmp_path) -> None:
+    """Catches JAX's own limit coming back: with it every write scans the whole cache under a lock that
+    every read takes (2026-10-30: 1.82 s per write at 27,379 programs, 5.1 to 42 s against under 0.05 s
+    for a test of 18 cached programs). -1 is the value at which JAX's cache takes no lock."""
+    program = (
+        "import jax\n"
+        "from jaxstro.jaxconfig import ensure_jax_compilation_cache\n"
+        f"ensure_jax_compilation_cache(base_dir={str(tmp_path)!r})\n"
+        "print(jax.config.jax_compilation_cache_max_size)"
+    )
+    assert _run(program) == "-1"
 
-    import jax
 
-    from jaxstro import jaxconfig
+def _entry(directory, name: str, size: int, read_at: float):
+    path = directory / f"{name}-cache"
+    path.write_bytes(b"x" * size)
+    os.utime(path, (read_at, read_at))
+    return path
 
-    jaxconfig._limit_cache_size()
-    if importlib.util.find_spec("filelock") is None:
-        assert jax.config.jax_compilation_cache_max_size == -1
-    else:
-        assert jax.config.jax_compilation_cache_max_size == jaxconfig.CACHE_MAX_BYTES
+
+def test_prune_removes_the_least_recently_read_entries_down_to_three_quarters(tmp_path) -> None:
+    """Catches the budget of 2026-10-04 lapsing, or a prune that removes the wrong entries. Five entries of
+    400 bytes against a budget of 1000: the target is 750, so 2000 -> 1600 -> 1200 -> 800 -> 400, four
+    removed oldest-read first and only the newest kept. Write order is the reverse of read order, so an
+    order by mtime removes the newest instead. The ``-atime`` files of JAX's own limit go in any case."""
+    from jaxstro.cache_budget import prune_cache
+
+    paths = [_entry(tmp_path, f"p{i}", 400, 1000.0 + i) for i in reversed(range(5))]
+    (tmp_path / "p0-atime").write_bytes(b"12345678")
+    assert prune_cache(str(tmp_path), max_bytes=1000) == 4
+    assert [p.exists() for p in paths] == [True, False, False, False, False]
+    assert not (tmp_path / "p0-atime").exists()
+
+
+def test_prune_under_budget_or_with_the_budget_off_removes_no_entry(tmp_path) -> None:
+    """Catches a prune that fires under its budget, or a budget of 0 or -1 read as a limit of zero."""
+    from jaxstro.cache_budget import prune_cache
+
+    paths = [_entry(tmp_path, f"p{i}", 400, 1000.0 + i) for i in range(5)]
+    for budget in (2000, 0, -1):
+        assert prune_cache(str(tmp_path), max_bytes=budget) == 0
+    assert all(p.exists() for p in paths)
+
+
+def test_a_prune_runs_once_per_interval(tmp_path, monkeypatch) -> None:
+    """Catches a scan of the whole cache at every process start. Over budget from the first call: the first
+    prune runs, a new entry before the interval is left alone, and one after the interval is pruned."""
+    import time
+
+    from jaxstro import cache_budget
+
+    monkeypatch.setenv("JAXSTRO_JAX_CACHE_MAX_BYTES", "1000")
+    now = time.time()
+    first = [_entry(tmp_path, f"a{i}", 400, now - 100 + i) for i in range(5)]
+    cache_budget.prune_if_due(str(tmp_path))
+    assert sum(p.exists() for p in first) == 1
+    second = [_entry(tmp_path, f"b{i}", 400, now - 50 + i) for i in range(5)]
+    cache_budget.prune_if_due(str(tmp_path))
+    assert all(p.exists() for p in second)
+    stamp = tmp_path / cache_budget.PRUNE_STAMP
+    os.utime(stamp, (now - cache_budget.PRUNE_INTERVAL - 1, now - cache_budget.PRUNE_INTERVAL - 1))
+    cache_budget.prune_if_due(str(tmp_path))
+    assert sum(p.exists() for p in first + second) == 1
