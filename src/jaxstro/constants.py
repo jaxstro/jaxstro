@@ -125,10 +125,12 @@ A_0_CGS: float = 5.29177210903e-9
 # the true solar properties, and B3 does not define a nominal solar mass [g].
 # ===========================================================================
 
-# Legacy solar-mass compatibility scale [g]. It is the rounded result of
-# (GM)_sun^N / G_CGS using B3's exact 1.3271244e20 m^3 s^-2 and this module's
-# frozen CODATA-2018 G_CGS; it is not an IAU nominal solar mass.
-MSUN_G: float = 1.9884e33
+# IAU 2015 B3 nominal solar mass parameter (GM)_sun^N = 1.3271244e20 m^3 s^-2, exact [cm^3 s^-2].
+GM_SUN_CGS: float = 1.3271244e26
+# Solar mass [g] = (GM)_sun^N / G_CGS (Anna 2026-11-05, "Yes, derive in jaxstro"). (GM)_sun is known about 1e5 times
+# more precisely than G, so the mass in grams follows from it; B3 itself defines no nominal solar mass in grams. Was the
+# rounded 1.9884e33 until 2026-11-05, 4.9e-6 relative low; stellax.core.constants already used this derived value.
+MSUN_G: float = GM_SUN_CGS / G_CGS
 # IAU B3 nominal conversion constants, converted exactly from their SI forms.
 RSUN_CM: float = 6.957e10
 LSUN_ERG_S: float = 3.828e33
@@ -259,6 +261,7 @@ __all__ = [
     "M_N",
     # Solar parameters
     "MSUN_G",
+    "GM_SUN_CGS",
     "RSUN_CM",
     "LSUN_ERG_S",
     "TEFF_SUN",
