@@ -22,7 +22,8 @@ def repo(tmp_path_factory) -> tuple[Path, Path]:
     main.mkdir()
     _git("init", "-q", cwd=main)
     (main / "tracked.txt").write_text("x")
-    _git("add", "tracked.txt", cwd=main)
+    (main / ".gitignore").write_text("big/\n")
+    _git("add", "tracked.txt", ".gitignore", cwd=main)
     _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init", cwd=main)
     worktree = main / ".claude" / "worktrees" / "w1"
     _git("worktree", "add", "-q", "--detach", str(worktree), cwd=main)
@@ -49,11 +50,13 @@ def test_the_store_variable_stands_in_for_the_main_checkout(repo, monkeypatch, t
     assert datastore.store_path(worktree / "data" / "x.npz") == tmp_path.resolve() / "pkg" / "data" / "x.npz"
 
 
-def test_a_file_present_in_the_checkout_is_read_there_and_a_missing_one_from_the_store(repo, monkeypatch):
+def test_git_decides_where_a_file_lives(repo, monkeypatch):
+    """A tracked file stays in its checkout; an ignored one (existing or still to be written) is in the store."""
     main, worktree = repo
     monkeypatch.delenv(datastore.STORE_ENV, raising=False)
-    assert datastore.checkout_or_store(worktree / "tracked.txt") == worktree / "tracked.txt"
-    assert datastore.checkout_or_store(worktree / "built.npz") == main / "built.npz"
+    assert datastore.locate(worktree / "tracked.txt") == worktree / "tracked.txt"
+    assert datastore.locate(worktree / "big" / "table.npz") == main / "big" / "table.npz"
+    assert datastore.locate(worktree / "notes.md") == worktree / "notes.md"
 
 
 def test_a_path_outside_any_checkout_is_unchanged(tmp_path, monkeypatch):

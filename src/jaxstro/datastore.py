@@ -9,14 +9,17 @@ checkout: every worktree then reads the files built there, once.
 ``JAXSTRO_DATA_STORE``, when set, names a directory that stands in for the main checkout of every repository (the
 relative layout is kept), for a data store kept outside the repositories or on another machine.
 
-Only untracked data goes through ``store_path``. A tracked file is read from its own checkout, so a branch that
-changes it reads its own version.
+Git decides which files live in the store: ``locate`` sends a path git ignores to the store and keeps a tracked one
+in its own checkout, so a branch that changes a tracked file reads its own version, and a build run in a worktree
+writes its untracked products to the store. Anna 2026-11-04: data live only in the main checkout; worktrees import
+them through this module, never by copies or links.
 """
 
 from __future__ import annotations
 
 import functools
 import os
+import subprocess
 from pathlib import Path
 
 STORE_ENV = "JAXSTRO_DATA_STORE"
@@ -69,14 +72,28 @@ def store_path(path: str | Path) -> Path:
     return main_checkout(checkout) / relative
 
 
-def checkout_or_store(path: str | Path) -> Path:
-    """A file of a directory that holds both tracked and untracked files: the checkout's own copy when it has one
-    (a tracked file, or one built in this checkout), else the data store's.
+@functools.lru_cache(maxsize=4096)
+def _ignored(checkout: Path, relative: str) -> bool:
+    """Whether git's ignore rules exclude ``relative`` in ``checkout`` (a tracked file never is)."""
+    done = subprocess.run(["git", "-C", str(checkout), "check-ignore", "-q", "--", relative], capture_output=True)
+    if done.returncode not in (0, 1):
+        raise RuntimeError(f"git check-ignore failed in {checkout}: {done.stderr.decode().strip()}")
+    return done.returncode == 0
 
-    For a directory whose files are all untracked, use ``store_path``; for a tracked file, its own path.
+
+def locate(path: str | Path) -> Path:
+    """Where a data file lives, decided by git: the data store when git ignores ``path``, its own checkout when git
+    tracks it (or would). For reads and for writes alike, so a build run in a worktree writes its untracked product
+    to the store and its tracked product to the branch.
+
+    A directory whose data git ignores (a table set, a saved run whose notes alone are tracked) is named with
+    ``store_path``; ``locate`` is for one file whose status the directory does not settle.
     """
-    path = Path(path)
-    return path if path.exists() else store_path(path)
+    path = Path(path).resolve()
+    checkout = _checkout_root(path)
+    if checkout is None:
+        return path
+    return store_path(path) if _ignored(checkout, str(path.relative_to(checkout))) else path
 
 
-__all__ = ["STORE_ENV", "checkout_or_store", "main_checkout", "store_path"]
+__all__ = ["STORE_ENV", "locate", "main_checkout", "store_path"]
