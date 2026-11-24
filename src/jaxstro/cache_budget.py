@@ -27,9 +27,13 @@ PRUNE_STAMP = ".last_prune"
 def prune_cache(cache_dir: str, max_bytes: int | None = None) -> int:
     """Take a cache above its budget down to 3/4 of it, least recently read first.
 
-    The order is the file's own ``st_atime``, which the filesystem keeps (APFS and relatime ext4 update
-    it at least daily on read), so no per-entry bookkeeping is needed. Removes the ``-atime`` files
-    that JAX's own limit left. A process reading an entry as it goes loses one hit: JAX treats a failed
+    The order is the file's own ``st_atime``. The filesystem does not keep it current: APFS and relatime
+    ext4 update it on a read only while it is older than the file's change time, so an entry's time stops
+    at its first read after its write (measured 2026-11-24 on APFS: a read at 07:14 left 02:44; the prune
+    then kept 38 entries over 100 MB, 15.8 GB, and removed the thousands of small programs every test
+    run needs, 13,959 misses in one run). ``record_read`` sets it at every hit (``jaxconfig`` installs it
+    on JAX's cache), one ``utime`` call and no lock. Removes the ``-atime`` files that JAX's own limit
+    left. A process reading an entry as it goes loses one hit: JAX treats a failed
     read as a miss. Returns the number of entries removed.
     """
     if max_bytes is None:
@@ -55,6 +59,15 @@ def prune_cache(cache_dir: str, max_bytes: int | None = None) -> int:
     return removed
 
 
+def record_read(path: str | os.PathLike) -> None:
+    """Set a cache entry's access time to now, after a hit: the order ``prune_cache`` reads. A missing
+    entry (pruned by another process between the read and this call) is not an error."""
+    try:
+        os.utime(path)
+    except OSError:
+        pass
+
+
 def prune_if_due(cache_dir: str) -> None:
     """Prune once per ``PRUNE_INTERVAL``; the stamp is written first, so concurrent starts do not all prune."""
     stamp = os.path.join(cache_dir, PRUNE_STAMP)
@@ -65,4 +78,4 @@ def prune_if_due(cache_dir: str) -> None:
     prune_cache(cache_dir)
 
 
-__all__ = ["CACHE_MAX_BYTES", "prune_cache", "prune_if_due"]
+__all__ = ["CACHE_MAX_BYTES", "prune_cache", "prune_if_due", "record_read"]

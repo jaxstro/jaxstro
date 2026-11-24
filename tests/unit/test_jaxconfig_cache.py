@@ -104,3 +104,31 @@ def test_a_prune_runs_once_per_interval(tmp_path, monkeypatch) -> None:
     os.utime(stamp, (now - cache_budget.PRUNE_INTERVAL - 1, now - cache_budget.PRUNE_INTERVAL - 1))
     cache_budget.prune_if_due(str(tmp_path))
     assert sum(p.exists() for p in first + second) == 1
+
+
+def test_a_cache_hit_sets_the_entrys_access_time_and_the_prune_then_keeps_it(tmp_path) -> None:
+    """Catches a prune ordered by times the filesystem does not keep. On APFS a read leaves an entry's
+    access time where its first read put it (measured 2026-11-24: a read at 07:14 left 02:44), and the
+    prune removed the small programs every run uses while keeping 15.8 GB of large ones. Two entries with
+    access times set an hour and two hours back; a hit through JAX's own file cache on the older one must
+    set its time to now (the reference is the clock, within a minute), and a prune with a budget of 600
+    bytes (two entries of 400; the target is 450) must then remove the other. Without the recording the older entry keeps its time and is the one removed."""
+    program = (
+        "import os, time\n"
+        "from jaxstro.jaxconfig import ensure_jax_compilation_cache\n"
+        "from jaxstro.cache_budget import prune_cache\n"
+        f"d = ensure_jax_compilation_cache(base_dir={str(tmp_path)!r})\n"
+        "from jax._src.lru_cache import LRUCache\n"
+        "now = time.time()\n"
+        "for name, age in (('older', 7200.0), ('newer', 3600.0)):\n"
+        "    path = os.path.join(d, name + '-cache')\n"
+        "    open(path, 'wb').write(b'x' * 400)\n"
+        "    os.utime(path, (now - age, now - age))\n"
+        "cache = LRUCache(d, max_size=-1)\n"
+        "assert cache.get('older') == b'x' * 400 and cache.get('absent') is None\n"
+        "read = os.stat(os.path.join(d, 'older-cache')).st_atime\n"
+        "removed = prune_cache(d, max_bytes=600)\n"
+        "print(abs(read - now) < 60.0, removed, sorted(n for n in os.listdir(d) if n.endswith('-cache')))"
+    )
+    assert _run(program) == "True 1 ['older-cache']"
+

@@ -68,7 +68,7 @@ Notes and caveats
 
 from jax import config as jax_config
 
-from jaxstro.cache_budget import prune_if_due
+from jaxstro.cache_budget import prune_if_due, record_read
 
 
 def enable_high_precision() -> None:
@@ -117,6 +117,36 @@ def enable_high_precision() -> None:
 _CACHE_INITIALIZED: str | None = None
 
 
+def _record_cache_reads() -> None:
+    """Make a hit of JAX's persistent cache set the entry's access time (``cache_budget.record_read``),
+    so that the prune's order is the order of last use. JAX's file cache (``jax._src.lru_cache.LRUCache``,
+    used with its own limit off) reads an entry without touching it, and the filesystem does not keep the
+    access time current. The class is private to JAX: if it or its ``get`` is not as expected, a warning
+    is issued and nothing is changed (the prune then orders by the times the filesystem kept)."""
+    import warnings
+
+    try:
+        from jax._src import lru_cache
+
+        cls, suffix = lru_cache.LRUCache, lru_cache._CACHE_SUFFIX
+        original = cls.get
+    except (ImportError, AttributeError) as error:
+        warnings.warn(f"jaxstro: JAX's cache reads are not recorded ({error}); the cache prune "
+                      "orders by filesystem access times", stacklevel=2)
+        return
+    if getattr(original, "_jaxstro_records_reads", False):
+        return
+
+    def get(self, key):
+        value = original(self, key)
+        if value is not None:
+            record_read(self.path / f"{key}{suffix}")
+        return value
+
+    get._jaxstro_records_reads = True
+    cls.get = get
+
+
 def ensure_jax_compilation_cache(base_dir: str | None = None) -> str:
     """Enable JAX's persistent on-disk compilation cache, idempotently.
 
@@ -154,6 +184,7 @@ def ensure_jax_compilation_cache(base_dir: str | None = None) -> str:
         # JAX reads the variable only at import; apply it in case it was set
         # afterwards, or the cache stays off.
         jax_config.update("jax_compilation_cache_dir", existing)
+        _record_cache_reads()
         if _CACHE_INITIALIZED != existing and os.path.isdir(existing):
             prune_if_due(existing)
         _CACHE_INITIALIZED = existing
@@ -170,6 +201,7 @@ def ensure_jax_compilation_cache(base_dir: str | None = None) -> str:
     os.environ["JAX_COMPILATION_CACHE_DIR"] = cache_dir
 
     jax_config.update("jax_compilation_cache_dir", cache_dir)
+    _record_cache_reads()
     prune_if_due(cache_dir)
 
     _CACHE_INITIALIZED = cache_dir
