@@ -34,18 +34,24 @@ def prune_cache(cache_dir: str, max_bytes: int | None = None) -> int:
     run needs, 13,959 misses in one run). ``record_read`` sets it at every hit (``jaxconfig`` installs it
     on JAX's cache), one ``utime`` call and no lock. Removes the ``-atime`` files that JAX's own limit
     left. A process reading an entry as it goes loses one hit: JAX treats a failed
-    read as a miss. Returns the number of entries removed.
+    read as a miss. Several processes may prune one directory at once (three legs of a merge gate started
+    together on 2026-11-24: one died on an entry another had just removed), so a file that is gone when it is
+    read or removed is skipped, and it counts as removed by the process that removed it. Returns the number of
+    entries this call removed.
     """
     if max_bytes is None:
         max_bytes = int(os.environ.get("JAXSTRO_JAX_CACHE_MAX_BYTES", CACHE_MAX_BYTES))
     entries = []
     with os.scandir(cache_dir) as listing:
         for entry in listing:
-            if entry.name.endswith("-cache"):
-                stat = entry.stat()
-                entries.append((stat.st_atime, stat.st_size, entry.path))
-            elif entry.name.endswith("-atime"):
-                os.unlink(entry.path)
+            try:
+                if entry.name.endswith("-cache"):
+                    stat = entry.stat()
+                    entries.append((stat.st_atime, stat.st_size, entry.path))
+                elif entry.name.endswith("-atime"):
+                    os.unlink(entry.path)
+            except FileNotFoundError:   # removed by another process's prune since the listing
+                continue
     total = sum(size for _, size, _ in entries)
     if max_bytes <= 0 or total <= max_bytes:
         return 0
@@ -53,9 +59,12 @@ def prune_cache(cache_dir: str, max_bytes: int | None = None) -> int:
     for _, size, path in sorted(entries):
         if total <= PRUNE_TO_FRACTION * max_bytes:
             break
-        os.unlink(path)
+        try:
+            os.unlink(path)
+            removed += 1
+        except FileNotFoundError:   # another process's prune removed it: its bytes are gone all the same
+            pass
         total -= size
-        removed += 1
     return removed
 
 

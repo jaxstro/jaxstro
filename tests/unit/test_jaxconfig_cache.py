@@ -132,3 +132,30 @@ def test_a_cache_hit_sets_the_entrys_access_time_and_the_prune_then_keeps_it(tmp
     )
     assert _run(program) == "True 1 ['older-cache']"
 
+
+
+def test_prune_survives_an_entry_another_process_removed(tmp_path, monkeypatch):
+    """Catches: two processes pruning one cache at once, the second dying on an entry the first removed
+    (FileNotFoundError in a merge gate's leg, 2026-11-24). Independent value: the budget arithmetic, four entries
+    of 100 bytes against a budget of 200, pruned to 150: three are removed, one by the other process."""
+    import os
+
+    from jaxstro import cache_budget
+
+    for k in range(4):
+        path = tmp_path / f"jit_f{k}-cache"
+        path.write_bytes(b"x" * 100)
+        os.utime(path, (1000.0 + k, 1000.0 + k))
+    real_unlink = os.unlink
+    stolen = []
+
+    def unlink(path):   # the other process removes the oldest entry between this one's listing and its unlink
+        if not stolen:
+            stolen.append(path)
+            real_unlink(path)
+        real_unlink(path)
+
+    monkeypatch.setattr(cache_budget.os, "unlink", unlink)
+    removed = cache_budget.prune_cache(str(tmp_path), max_bytes=200)
+    assert removed == 2                                          # this call's own
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["jit_f3-cache"]
