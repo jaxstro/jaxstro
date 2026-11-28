@@ -53,9 +53,10 @@ def bspline_basis(
 ) -> Float[Array, "... n_basis"]:
     """Evaluate all 1D B-spline basis functions at ``x``.
 
-    Inputs outside the active knot domain are clamped to the endpoint basis
-    values. This mirrors the existing fail-closed interpolation posture, but it
-    also means gradients with respect to ``x`` saturate outside the domain.
+    Inputs outside the active knot domain take the basis values of the nearer
+    edge, and the gradient with respect to ``x`` is zero there. On the closed
+    domain, both edges included, values and derivatives of every order are
+    those of the polynomial piece of the interval that holds ``x``.
     """
     knots = jnp.asarray(knots)
     _validate_knots(knots, degree)
@@ -82,18 +83,13 @@ def _bspline_basis_core(
     *,
     degree: int,
 ) -> Float[Array, "... n_basis"]:
-    domain_left = knots[degree]
-    domain_right = knots[-degree - 1]
-    x_clamped = jnp.clip(x, domain_left, domain_right)
-    x_expanded = x_clamped[..., None]
+    x_eval, span = _domain_coordinate_and_span(knots, x, degree=degree)
+    x_expanded = x_eval[..., None]
 
-    left = knots[:-1]
-    right = knots[1:]
-    basis = jnp.where(
-        (x_expanded >= left) & (x_expanded < right),
-        1.0,
-        0.0,
-    )
+    # Degree 0: the indicator of the knot interval that holds x, found by index. The last
+    # interval of the domain is closed, so the polynomial piece and its derivatives at the
+    # upper edge are those of that interval.
+    basis = jnp.where(span[..., None] == jnp.arange(knots.shape[0] - 1), 1.0, 0.0)
 
     for order in range(1, degree + 1):
         count = knots.shape[0] - order - 1
@@ -107,10 +103,31 @@ def _bspline_basis_core(
         basis = (
             left_weight * basis[..., :count] + right_weight * basis[..., 1 : count + 1]
         )
+    return basis
 
-    endpoint = x_clamped == domain_right
-    endpoint_basis = jnp.zeros_like(basis).at[..., -1].set(1.0)
-    return jnp.where(endpoint[..., None], endpoint_basis, basis)
+
+def _domain_coordinate_and_span(
+    knots: Float[Array, " n_knots"],
+    x: Float[Array, "..."],
+    *,
+    degree: int,
+) -> tuple[Float[Array, "..."], Array]:
+    """Return the evaluation coordinate and the index of the knot interval holding it.
+
+    Inside the closed domain ``[knots[degree], knots[-degree - 1]]`` the coordinate is ``x``
+    itself, so derivatives with respect to ``x`` on either edge are the one-sided
+    derivatives of the edge polynomial. Outside, the coordinate is the nearer edge, held
+    constant (zero derivative). ``jnp.clip`` is not used: its derivative on the bound is
+    one half, which halved the first derivative on the edges (measured 2026-11-27).
+    """
+    domain_left = knots[degree]
+    domain_right = knots[-degree - 1]
+    x_eval = jnp.where(x < domain_left, domain_left, x)
+    x_eval = jnp.where(x > domain_right, domain_right, x_eval)
+    n_basis = knots.shape[0] - degree - 1
+    raw_span = jnp.searchsorted(knots, x_eval, side="right") - 1
+    span = jnp.minimum(jnp.maximum(raw_span, degree), n_basis - 1)
+    return x_eval, span
 
 
 def _safe_ratio_or_zero(
@@ -203,15 +220,11 @@ def _bspline_eval_deboor_core(
 ) -> Float[Array, "..."]:
     coeffs_moved = jnp.moveaxis(coeffs, axis, -1)
     payload_shape = coeffs_moved.shape[:-1]
-    n_basis = coeffs_moved.shape[-1]
-    domain_left = knots[degree]
-    domain_right = knots[-degree - 1]
-    x_clamped = jnp.clip(x, domain_left, domain_right)
-    x_flat = jnp.ravel(x_clamped)
+    x_eval, spans = _domain_coordinate_and_span(knots, x, degree=degree)
+    x_flat = jnp.ravel(x_eval)
+    span_flat = jnp.ravel(spans)
 
-    def eval_one(xi):
-        raw_span = jnp.searchsorted(knots, xi, side="right") - 1
-        span = jnp.clip(raw_span, degree, n_basis - 1)
+    def eval_one(xi, span):
         local_idx = span - degree + jnp.arange(degree + 1)
         d = jnp.take(coeffs_moved, local_idx, axis=-1)
 
@@ -224,7 +237,7 @@ def _bspline_eval_deboor_core(
                 d = d.at[..., j].set(updated)
         return d[..., degree]
 
-    flat_values = jax.vmap(eval_one)(x_flat)
+    flat_values = jax.vmap(eval_one)(x_flat, span_flat)
     values = jnp.reshape(flat_values, x.shape + payload_shape)
     if x.ndim == 0:
         return values

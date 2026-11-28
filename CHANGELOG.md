@@ -86,6 +86,13 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
 
 ### Fixed
 
+- **B-spline derivatives on the domain edges** — `bspline_basis`, `bspline_eval` and
+  `bspline_eval_deboor` clipped `x` to the knot domain and replaced the basis at the upper
+  edge by a constant. Exactly on the lower edge the first derivative with respect to `x` was
+  one half and the second one quarter of the true value; on the upper edge both were zero.
+  The knot interval is now found by index with the last interval closed. Values, and
+  derivatives inside the domain, are unchanged; outside the domain the gradient stays zero.
+
 - **Quantity improper-map representation dependence** — equivalent physical
   semi-infinite and infinite integrals now share the same normalized map when
   their explicit characteristic scale is expressed in compatible units.

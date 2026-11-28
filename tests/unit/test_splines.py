@@ -282,3 +282,46 @@ def test_splines_module_reexports_public_api():
     assert splines.fit_bspline_lstsq is fit_bspline_lstsq
     assert splines.open_uniform_knots is open_uniform_knots
     assert splines.BSpline1D is BSpline1D
+
+
+@pytest.mark.parametrize("evaluate", [bspline_eval, bspline_eval_deboor])
+@pytest.mark.parametrize("degree", [3, 5])
+def test_derivatives_on_the_domain_edges_are_the_polynomial_ones(evaluate, degree):
+    """Catches a wrong x-derivative exactly on a domain edge or an interior knot.
+
+    A spline of degree p reproduces a polynomial of degree p, so the analytic derivatives
+    of the polynomial are the reference. Before 2026-11-27 the basis clipped x to the
+    domain and replaced the basis at the upper edge by a constant: on the lower edge the
+    first derivative was one half and the second one quarter of the true value, and on
+    the upper edge both were zero. Outside the domain the value is the edge value and the
+    derivative is zero.
+    """
+    lo, hi = -0.7, 1.9
+    interior = jnp.array([-0.2, 0.1, 0.45, 1.3])
+    knots = jnp.concatenate(
+        [jnp.full(degree + 1, lo), interior, jnp.full(degree + 1, hi)]
+    )
+    poly = jnp.array([0.3, -1.1, 0.8, 0.6, -0.4, 0.25][: degree + 1])
+
+    def p(x):
+        return jnp.polyval(poly[::-1], x)
+
+    xs = jnp.linspace(lo, hi, 200)
+    coeffs = fit_bspline_lstsq(knots, xs, p(xs), degree=degree)
+
+    def s(x):
+        return evaluate(knots, coeffs, x, degree=degree)
+
+    points = jnp.array([lo, hi, 0.1, 1.3, 0.77])
+    for f_spline, f_exact in (
+        (s, p),
+        (jax.grad(s), jax.grad(p)),
+        (jax.grad(jax.grad(s)), jax.grad(jax.grad(p))),
+    ):
+        got = jnp.stack([f_spline(x) for x in points])
+        want = jnp.stack([f_exact(x) for x in points])
+        np.testing.assert_allclose(got, want, rtol=0.0, atol=2e-9)
+
+    for x_out, x_edge in ((lo - 0.5, lo), (hi + 0.5, hi)):
+        np.testing.assert_allclose(s(x_out), p(x_edge), rtol=0.0, atol=2e-9)
+        assert float(jax.grad(s)(x_out)) == 0.0
