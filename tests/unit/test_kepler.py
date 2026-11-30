@@ -453,3 +453,60 @@ def test_universal_kepler_vmap_matches_scalar_lanes() -> None:
         rtol=0.0,
         atol=1.0e-13,
     )
+
+
+def _hyperbolic_radius_after(r0, v0, mu: float, dt: float) -> float:
+    """|r(dt)| from the hyperbolic Kepler equation e sinh F - F = M, solved by
+    mpmath at 50 digits from the float64 state: independent of the universal
+    variable and of its Stumpff functions."""
+
+    import mpmath
+
+    with mpmath.workdps(50):
+        r = [mpmath.mpf(float(x)) for x in r0]
+        v = [mpmath.mpf(float(x)) for x in v0]
+        mu_ = mpmath.mpf(mu)
+        radius = mpmath.sqrt(sum(x * x for x in r))
+        radial = sum(x * y for x, y in zip(r, v))
+        a = mu_ / (sum(x * x for x in v) - 2 * mu_ / radius)
+        e_sinh, e_cosh = radial / mpmath.sqrt(mu_ * a), 1 + radius / a
+        e = mpmath.sqrt(e_cosh**2 - e_sinh**2)
+        anomaly = mpmath.asinh(e_sinh / e)
+        mean = e * mpmath.sinh(anomaly) - anomaly + mpmath.sqrt(mu_ / a**3) * dt
+        F = mpmath.findroot(
+            lambda x: e * mpmath.sinh(x) - x - mean, mpmath.asinh(mean / e)
+        )
+        return float(a * (e * mpmath.cosh(F) - 1))
+
+
+# (radial speed, tangential speed, span) at r = mu = 1, from the 27 pairs of
+# gravax's 256-star cluster that failed on 2026-11-30 (E r / mu = 15 to 2e4).
+_HEAD_ON_FLYBYS = [
+    (-5.68, 0.34, 1.545e-2),
+    (-7.36, 0.34, 1.035e-3),
+    (-20.84, 0.53, 1.556e-3),
+    (-197.5, 12.8, 3.255e-4),
+]
+
+
+@pytest.mark.parametrize(("radial", "tangential", "dt"), _HEAD_ON_FLYBYS)
+def test_universal_kepler_converges_on_short_head_on_hyperbolic_spans(
+    radial: float, tangential: float, dt: float
+) -> None:
+    """Catches the hyperbolic long-time start used on a short span: a fast,
+    nearly head-on flyby over a span short against its approach time.  The
+    asymptotic guess left a time-of-flight residual of up to 5.8e3 and the
+    solve exhausted the default 12 Newton steps (gravax, 2026-11-30).  The
+    separation after the span is checked against the hyperbolic Kepler
+    equation at 50 digits."""
+
+    r0 = jnp.array([1.0, 0.0, 0.0])
+    v0 = jnp.array([radial, tangential, 0.0])
+
+    result = universal_kepler_step(r0, v0, jnp.array(1.0), jnp.asarray(dt))
+
+    assert bool(result.valid), int(result.status)
+    assert int(result.iterations) <= 8
+    expected = _hyperbolic_radius_after(r0, v0, 1.0, dt)
+    actual = float(jnp.linalg.norm(result.position))
+    assert actual == pytest.approx(expected, rel=1.0e-12)

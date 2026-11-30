@@ -264,9 +264,21 @@ def universal_kepler_step(
         rv_bar,
         tau,
     )
-    anomaly = jnp.where(guess_valid, anomaly, tau)
-    residual = jnp.where(guess_valid, residual, fallback_residual)
-    radius = jnp.where(guess_valid, radius, fallback_radius)
+    # Newton starts from whichever candidate has the smaller time-of-flight
+    # residual: the conic-aware guess, or x = tau, the leading term of the
+    # short-span series x = tau - rv tau^2 / 2 + ...  The hyperbolic guess is
+    # the long-time asymptote and is poor for spans short against the orbit's
+    # time scale: on strongly hyperbolic pairs (E r / mu = 25 to 2e4,
+    # tau = 3e-4 to 2e-3; gravax 256-star cluster, 2026-11-30) its residual
+    # reached 5.8e3 and Newton needed 14 to 28 steps, where x = tau converges
+    # in at most 6.  The root is the same; only the start changes.
+    fallback_valid = jnp.isfinite(fallback_residual) & (fallback_radius > radius_floor)
+    use_fallback = ~guess_valid | (
+        fallback_valid & (jnp.abs(fallback_residual) < jnp.abs(residual))
+    )
+    anomaly = jnp.where(use_fallback, tau, anomaly)
+    residual = jnp.where(use_fallback, fallback_residual, residual)
+    radius = jnp.where(use_fallback, fallback_radius, radius)
 
     finite = (
         input_valid
