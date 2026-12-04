@@ -4,10 +4,13 @@ This module owns package-independent two-body numerical mechanics. Callers own
 units, physical domain policy, object identity, and state-commit decisions.
 """
 
+from functools import partial
 from typing import NamedTuple
 
+import jax
 import jax.lax as lax
 import jax.numpy as jnp
+import numpy as np
 from jaxtyping import Array
 
 KEPLER_STATUS_CONVERGED = 0
@@ -18,6 +21,7 @@ KEPLER_STATUS_MAX_STEPS = 4
 
 _STUMPFF_SERIES_TERMS = 8
 _STUMPFF_SERIES_THRESHOLD = 1.0
+_BISECTIONS = 56
 
 
 class UniversalKeplerResult(NamedTuple):
@@ -165,88 +169,17 @@ def _terminal_status(
     return jnp.where(~input_valid, KEPLER_STATUS_INVALID_INPUT, status)
 
 
-def universal_kepler_step(
-    position: Array,
-    velocity: Array,
-    mu: Array,
-    dt: Array,
-    *,
-    max_steps: int = 12,
-    residual_tolerance: float = 1.0e-12,
-) -> UniversalKeplerResult:
-    """Propagate one relative Cartesian state across any Newtonian conic.
+def _root(max_steps: int, residual_tolerance: float, alpha_bar: Array, rv_bar: Array, tau: Array,
+          input_valid: Array, has_angular_momentum: Array) -> _KeplerCarry:
+    """The universal anomaly of the scaled time-of-flight equation and its status: Newton from the better of two
+    starts, then bisection for an elliptic pair Newton left unconverged.  Differentiated by :func:`_solved`."""
 
-    Units are caller-owned and must be mutually consistent. Invalid numerical
-    results retain the original position and velocity.
-    """
-
-    if position.shape != (3,) or velocity.shape != (3,):
-        raise ValueError("position and velocity must each have shape (3,).")
-    if not isinstance(max_steps, int) or max_steps < 0:
-        raise ValueError("max_steps must be a non-negative integer.")
-    if not isinstance(residual_tolerance, (int, float)):
-        raise TypeError("residual_tolerance must be a real scalar.")
-    if not 0.0 < float(residual_tolerance) < float("inf"):
-        raise ValueError("residual_tolerance must be positive and finite.")
-
-    dtype = jnp.result_type(position, velocity, mu, dt, 0.0)
-    original_position = jnp.asarray(position)
-    original_velocity = jnp.asarray(velocity)
-    position = jnp.asarray(position, dtype=dtype)
-    velocity = jnp.asarray(velocity, dtype=dtype)
-    mu = jnp.asarray(mu, dtype=dtype)
-    dt = jnp.asarray(dt, dtype=dtype)
+    dtype = tau.dtype
     radius_floor = jnp.asarray(1.0e-14, dtype=dtype)
     tolerance = jnp.asarray(residual_tolerance, dtype=dtype)
-
-    input_finite = (
-        jnp.all(jnp.isfinite(position))
-        & jnp.all(jnp.isfinite(velocity))
-        & jnp.isfinite(mu)
-        & jnp.isfinite(dt)
-    )
-    raw_radius = jnp.linalg.norm(position)
-    input_valid = input_finite & (mu > 0.0) & (raw_radius > 0.0)
-
-    safe_position = jnp.where(
-        input_valid,
-        position,
-        jnp.asarray([1.0, 0.0, 0.0], dtype=dtype),
-    )
-    safe_velocity = jnp.where(input_valid, velocity, jnp.zeros_like(velocity))
-    safe_mu = jnp.where(input_valid, mu, jnp.ones_like(mu))
-    safe_dt = jnp.where(input_valid, dt, jnp.zeros_like(dt))
-
-    length_scale = jnp.linalg.norm(safe_position)
-    time_scale = jnp.sqrt(length_scale**3 / safe_mu)
-    velocity_scale = jnp.sqrt(safe_mu / length_scale)
-    position_bar = safe_position / length_scale
-    velocity_bar = safe_velocity / velocity_scale
-    alpha_bar = 2.0 - jnp.dot(velocity_bar, velocity_bar)
-    rv_bar = jnp.dot(position_bar, velocity_bar)
-    tau = safe_dt / time_scale
-
-    # An elliptic Cartesian state is periodic.  Solving for a universal
-    # anomaly over complete revolutions needlessly worsens the Newton initial
-    # guess and can exhaust the fixed, JIT-static iteration budget even though
-    # the physical endpoint is well defined.  Reduce only elliptic spans to a
-    # centered principal period before the solve; the reconstructed Cartesian
-    # state is exactly phase-equivalent, while parabolic and hyperbolic flows
-    # retain their physical signed spans.
     near_parabolic = jnp.sqrt(jnp.finfo(dtype).eps)
     elliptic = alpha_bar > near_parabolic
     safe_elliptic_alpha = jnp.where(elliptic, alpha_bar, jnp.ones_like(alpha_bar))
-    elliptic_period = (
-        2.0 * jnp.pi / (safe_elliptic_alpha * jnp.sqrt(safe_elliptic_alpha))
-    )
-    reduced_tau = (
-        jnp.remainder(
-            tau + 0.5 * elliptic_period,
-            elliptic_period,
-        )
-        - 0.5 * elliptic_period
-    )
-    tau = jnp.where(elliptic, reduced_tau, tau)
 
     anomaly = _initial_anomaly(alpha_bar, rv_bar, tau)
     residual, radius = _tof_residual_and_radius(
@@ -348,7 +281,14 @@ def universal_kepler_step(
             None,
         )
 
-    final, _ = lax.scan(newton_step, initial, xs=None, length=max_steps)
+    # Newton until the root is accepted or rejected, at most ``max_steps`` times: a step past that changes nothing
+    # (``execute`` is false), so stopping there is the same result (the derivative is :func:`_solved`'s).
+    def unfinished(state: tuple[Array, _KeplerCarry]) -> Array:
+        trip, carry = state
+        return (trip < max_steps) & input_valid & carry.finite & ~carry.singular & ~carry.converged
+
+    _, final = lax.while_loop(unfinished, lambda state: (state[0] + 1, newton_step(state[1], None)[0]),
+                              (jnp.asarray(0, dtype=jnp.int32), initial))
 
     # On the centered principal elliptic period, the universal time-of-flight
     # residual is monotone and one full universal-anomaly period, +/- 2 pi /
@@ -357,78 +297,185 @@ def universal_kepler_step(
     # Newton-basin failures without changing the residual tolerance, using a
     # fixed JIT-compatible iteration count.  Exact radial collision roots stay
     # on the existing fail-closed path rather than being numerically accepted.
-    angular_momentum_squared = jnp.sum(jnp.cross(position_bar, velocity_bar) ** 2)
     needs_safeguard = (
         input_valid
         & elliptic
         & final.finite
         & ~final.singular
         & ~final.converged
-        & (angular_momentum_squared > 0.0)
+        & has_angular_momentum
     )
 
-    def safeguarded_elliptic_root(_: None) -> _KeplerCarry:
-        half_period_anomaly = 2.0 * jnp.pi / jnp.sqrt(safe_elliptic_alpha)
-        lower = -half_period_anomaly
-        upper = half_period_anomaly
-        lower_residual, _lower_radius = _tof_residual_and_radius(
-            lower, alpha_bar, rv_bar, tau
+    half_period_anomaly = 2.0 * jnp.pi / jnp.sqrt(safe_elliptic_alpha)
+    lower = -half_period_anomaly
+    upper = half_period_anomaly
+    lower_residual, _lower_radius = _tof_residual_and_radius(
+        lower, alpha_bar, rv_bar, tau
+    )
+    upper_residual, _upper_radius = _tof_residual_and_radius(
+        upper, alpha_bar, rv_bar, tau
+    )
+    bracket_valid = (
+        jnp.isfinite(lower_residual)
+        & jnp.isfinite(upper_residual)
+        & (lower_residual <= 0.0)
+        & (upper_residual >= 0.0)
+    )
+
+    use_safeguard = needs_safeguard & bracket_valid
+
+    def bisect_step(state: tuple[Array, Array, Array]) -> tuple[Array, Array, Array]:
+        trip, low, high = state
+        midpoint = 0.5 * (low + high)
+        midpoint_residual, _midpoint_radius = _tof_residual_and_radius(
+            midpoint, alpha_bar, rv_bar, tau
         )
-        upper_residual, _upper_radius = _tof_residual_and_radius(
-            upper, alpha_bar, rv_bar, tau
-        )
-        bracket_valid = (
-            jnp.isfinite(lower_residual)
-            & jnp.isfinite(upper_residual)
-            & (lower_residual <= 0.0)
-            & (upper_residual >= 0.0)
+        return (
+            trip + 1,
+            jnp.where(midpoint_residual <= 0.0, midpoint, low),
+            jnp.where(midpoint_residual <= 0.0, high, midpoint),
         )
 
-        def bisect_step(
-            bounds: tuple[Array, Array],
-            _: None,
-        ) -> tuple[tuple[Array, Array], None]:
-            low, high = bounds
-            midpoint = 0.5 * (low + high)
-            midpoint_residual, _midpoint_radius = _tof_residual_and_radius(
-                midpoint, alpha_bar, rv_bar, tau
-            )
-            return (
-                (
-                    jnp.where(midpoint_residual <= 0.0, midpoint, low),
-                    jnp.where(midpoint_residual <= 0.0, high, midpoint),
-                ),
-                None,
-            )
+    # A loop, not a branch: batched over pairs (``vmap``) a branch becomes a
+    # select and every pair would pay the 56 bisections; the loop takes them
+    # only while some pair of the batch needs them, and none otherwise.
+    _, lower, upper = lax.while_loop(
+        lambda state: use_safeguard & (state[0] < _BISECTIONS),
+        bisect_step,
+        (jnp.asarray(0, dtype=jnp.int32), lower, upper),
+    )
+    anomaly = 0.5 * (lower + upper)
+    residual, radius = _tof_residual_and_radius(anomaly, alpha_bar, rv_bar, tau)
+    finite = (
+        bracket_valid
+        & jnp.isfinite(anomaly)
+        & jnp.isfinite(residual)
+        & jnp.isfinite(radius)
+    )
+    singular = finite & (radius <= radius_floor)
+    converged = finite & ~singular & (jnp.abs(residual) <= residual_bound)
+    safeguarded = _KeplerCarry(
+        anomaly=anomaly,
+        residual=residual,
+        radius=radius,
+        iterations=final.iterations + jnp.asarray(_BISECTIONS, dtype=jnp.int32),
+        converged=converged,
+        finite=finite,
+        singular=singular,
+    )
+    return _KeplerCarry(*(jnp.where(use_safeguard, new, old) for new, old in zip(safeguarded, final, strict=True)))
 
-        (lower, upper), _ = lax.scan(
-            bisect_step,
-            (lower, upper),
-            xs=None,
-            length=56,
-        )
-        anomaly = 0.5 * (lower + upper)
-        residual, radius = _tof_residual_and_radius(anomaly, alpha_bar, rv_bar, tau)
-        finite = (
-            bracket_valid
-            & jnp.isfinite(anomaly)
-            & jnp.isfinite(residual)
-            & jnp.isfinite(radius)
-        )
-        singular = finite & (radius <= radius_floor)
-        converged = finite & ~singular & (jnp.abs(residual) <= residual_bound)
-        safeguarded = _KeplerCarry(
-            anomaly=anomaly,
-            residual=residual,
-            radius=radius,
-            iterations=final.iterations + jnp.asarray(56, dtype=jnp.int32),
-            converged=converged,
-            finite=finite,
-            singular=singular,
-        )
-        return lax.cond(bracket_valid, lambda _: safeguarded, lambda _: final, None)
 
-    final = lax.cond(needs_safeguard, safeguarded_elliptic_root, lambda _: final, None)
+@partial(jax.custom_jvp, nondiff_argnums=(0, 1))
+def _solved(max_steps: int, residual_tolerance: float, alpha_bar: Array, rv_bar: Array, tau: Array,
+            input_valid: Array, has_angular_momentum: Array) -> _KeplerCarry:
+    """:func:`_root` with the root's derivative from the implicit-function theorem: F(x; alpha, rv, tau) = 0 with
+    dF/dx the radius, so dx = -(F_alpha d alpha + F_rv d rv + F_tau d tau) / r at a converged root (zero
+    otherwise: the caller returns its input state there).  The iterations carry no derivative: a bisected root
+    has none of its own, and Newton's unrolled derivative equals this one only at convergence."""
+
+    return _root(max_steps, residual_tolerance, alpha_bar, rv_bar, tau, input_valid, has_angular_momentum)
+
+
+@_solved.defjvp
+def _solved_jvp(max_steps, residual_tolerance, primals, tangents):
+    alpha_bar, rv_bar, tau, input_valid, has_angular_momentum = primals
+    out = _solved(max_steps, residual_tolerance, *primals)
+    _, d_residual = jax.jvp(lambda a, r, t: _tof_residual_and_radius(out.anomaly, a, r, t)[0],
+                            (alpha_bar, rv_bar, tau), tangents[:3])
+    safe_radius = jnp.where(out.converged, out.radius, jnp.ones_like(out.radius))
+    d_anomaly = jnp.where(out.converged, -d_residual / safe_radius, jnp.zeros_like(d_residual))
+    integer = lambda x: np.zeros(jnp.shape(x), dtype=jax.dtypes.float0)  # noqa: E731
+    return out, _KeplerCarry(d_anomaly, jnp.zeros_like(out.residual), jnp.zeros_like(out.radius),
+                             integer(out.iterations), integer(out.converged), integer(out.finite),
+                             integer(out.singular))
+
+
+def universal_kepler_step(
+    position: Array,
+    velocity: Array,
+    mu: Array,
+    dt: Array,
+    *,
+    max_steps: int = 12,
+    residual_tolerance: float = 1.0e-12,
+) -> UniversalKeplerResult:
+    """Propagate one relative Cartesian state across any Newtonian conic.
+
+    Units are caller-owned and must be mutually consistent. Invalid numerical
+    results retain the original position and velocity.
+    """
+
+    if position.shape != (3,) or velocity.shape != (3,):
+        raise ValueError("position and velocity must each have shape (3,).")
+    if not isinstance(max_steps, int) or max_steps < 0:
+        raise ValueError("max_steps must be a non-negative integer.")
+    if not isinstance(residual_tolerance, (int, float)):
+        raise TypeError("residual_tolerance must be a real scalar.")
+    if not 0.0 < float(residual_tolerance) < float("inf"):
+        raise ValueError("residual_tolerance must be positive and finite.")
+
+    dtype = jnp.result_type(position, velocity, mu, dt, 0.0)
+    original_position = jnp.asarray(position)
+    original_velocity = jnp.asarray(velocity)
+    position = jnp.asarray(position, dtype=dtype)
+    velocity = jnp.asarray(velocity, dtype=dtype)
+    mu = jnp.asarray(mu, dtype=dtype)
+    dt = jnp.asarray(dt, dtype=dtype)
+    radius_floor = jnp.asarray(1.0e-14, dtype=dtype)
+
+    input_finite = (
+        jnp.all(jnp.isfinite(position))
+        & jnp.all(jnp.isfinite(velocity))
+        & jnp.isfinite(mu)
+        & jnp.isfinite(dt)
+    )
+    raw_radius = jnp.linalg.norm(position)
+    input_valid = input_finite & (mu > 0.0) & (raw_radius > 0.0)
+
+    safe_position = jnp.where(
+        input_valid,
+        position,
+        jnp.asarray([1.0, 0.0, 0.0], dtype=dtype),
+    )
+    safe_velocity = jnp.where(input_valid, velocity, jnp.zeros_like(velocity))
+    safe_mu = jnp.where(input_valid, mu, jnp.ones_like(mu))
+    safe_dt = jnp.where(input_valid, dt, jnp.zeros_like(dt))
+
+    length_scale = jnp.linalg.norm(safe_position)
+    time_scale = jnp.sqrt(length_scale**3 / safe_mu)
+    velocity_scale = jnp.sqrt(safe_mu / length_scale)
+    position_bar = safe_position / length_scale
+    velocity_bar = safe_velocity / velocity_scale
+    alpha_bar = 2.0 - jnp.dot(velocity_bar, velocity_bar)
+    rv_bar = jnp.dot(position_bar, velocity_bar)
+    tau = safe_dt / time_scale
+
+    # An elliptic Cartesian state is periodic.  Solving for a universal
+    # anomaly over complete revolutions needlessly worsens the Newton initial
+    # guess and can exhaust the fixed, JIT-static iteration budget even though
+    # the physical endpoint is well defined.  Reduce only elliptic spans to a
+    # centered principal period before the solve; the reconstructed Cartesian
+    # state is exactly phase-equivalent, while parabolic and hyperbolic flows
+    # retain their physical signed spans.
+    near_parabolic = jnp.sqrt(jnp.finfo(dtype).eps)
+    elliptic = alpha_bar > near_parabolic
+    safe_elliptic_alpha = jnp.where(elliptic, alpha_bar, jnp.ones_like(alpha_bar))
+    elliptic_period = (
+        2.0 * jnp.pi / (safe_elliptic_alpha * jnp.sqrt(safe_elliptic_alpha))
+    )
+    reduced_tau = (
+        jnp.remainder(
+            tau + 0.5 * elliptic_period,
+            elliptic_period,
+        )
+        - 0.5 * elliptic_period
+    )
+    tau = jnp.where(elliptic, reduced_tau, tau)
+
+    angular_momentum_squared = jnp.sum(jnp.cross(position_bar, velocity_bar) ** 2)
+    final = _solved(max_steps, float(residual_tolerance), alpha_bar, rv_bar, tau, input_valid,
+                    angular_momentum_squared > 0.0)
 
     z = alpha_bar * final.anomaly**2
     c, s = _stumpff_pair(z)
