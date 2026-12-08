@@ -10,19 +10,9 @@ This module provides efficient algorithms to:
    using deterministic hash-based reservoir sampling when bins exceed capacity.
 
 These utilities form the foundation for spatial queries (neighbor lists,
-local density estimates) without O(N^2) pairwise distance calculations.
-
-TODO: Add support for arbitrary box_min/box_max bounds (non-symmetric boxes)
-and optional periodic wrapping instead of clamping for cosmological volumes.
-
-TODO: Consider exposing a higher-level `build_uniform_grid` helper that
-wraps assign_particles_to_bins + fill_bins, and returns a dataclass
-with (bin_of, bin_members, bin_mask, dx, Nbins_per_dim).
-
-TODO(jaxstro): Provide a `local_density` helper that uses `fill_bins` +
-`approx_knn_candidates` to compute Sigma (k-th nearest neighbor surface density)
-for use in mass segregation diagnostics (e.g. Allison+2009 Lambda_MSR) and
-fractal IC characterization.
+local density estimates) without O(N^2) pairwise distance calculations. Use
+``assign_particles_to_bins`` for symmetric cubic Morton grids and
+``assign_to_cells_linear`` for arbitrary-origin or non-cubic grids.
 
 Example:
     >>> import jax.numpy as jnp
@@ -54,17 +44,17 @@ def assign_particles_to_bins(
     L_box: float,
     Nbins_per_dim: int,
     box_center: float | Float[Array, "3"] = 0.0,
-    symmetric: bool = True,
 ) -> Int[Array, "N"]:
     """
-    Assign particles to Morton-ordered bins on a uniform grid.
+    Assign particles to Morton-ordered bins on a symmetric cubic uniform grid.
 
-    Maps particle positions to bin indices using a uniform grid, then encodes
-    the 3D bin coordinates to 1D Morton codes for cache-coherent access.
+    Maps particle positions in ``[box_center - L_box/2, box_center + L_box/2]^3``
+    to bin indices on a uniform cubic grid, then encodes the 3D bin coordinates
+    to 1D Morton codes for cache-coherent access. Use ``assign_to_cells_linear``
+    for arbitrary-origin or non-cubic grids.
 
     Grid layout:
-        If symmetric=True (default), the box spans:
-            [center - L_box/2, center + L_box/2]^3
+        The box spans ``[box_center - L_box/2, box_center + L_box/2]^3``.
         Particles outside this range are clamped to boundary bins.
 
     Args:
@@ -75,15 +65,12 @@ def assign_particles_to_bins(
             axes make the Morton IDs dense in ``[0, Nbins**3)``; use
             ``assign_to_cells_linear`` for arbitrary dense dimensions.
         box_center: Center of the box. Scalar or [3] array. Default: 0.0
-        symmetric: If True, box spans [center - L/2, center + L/2].
-            Currently only symmetric=True is supported.
 
     Returns:
         bin_of: Morton bin ID per particle [N], in range [0, Nbins^3 - 1]
 
     Raises:
         ValueError: If Nbins_per_dim is not a supported positive power of two.
-        NotImplementedError: If symmetric=False
 
     Example:
         >>> pos = jnp.array([[0.0, 0.0, 0.0]])  # Center of box
@@ -103,12 +90,6 @@ def assign_particles_to_bins(
             "Nbins_per_dim must be a positive power of two no larger than "
             f"{max_bins_per_dim}; got {Nbins_per_dim}. Use "
             "assign_to_cells_linear for arbitrary dense dimensions."
-        )
-
-    if not symmetric:
-        raise NotImplementedError(
-            "Only symmetric=True is currently supported. "
-            "TODO: Add support for arbitrary box_min/box_max bounds."
         )
 
     # Compute bin size

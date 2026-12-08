@@ -4,7 +4,7 @@ import jax
 import jax.numpy as jnp
 
 from jaxstro.jaxconfig import enable_high_precision
-from jaxstro.numerics import powerlaw_cdf, powerlaw_logpdf, powerlaw_ppf
+from jaxstro.numerics.distributions import powerlaw_cdf, powerlaw_logpdf, powerlaw_ppf
 
 from ._common import (
     AuditCheck,

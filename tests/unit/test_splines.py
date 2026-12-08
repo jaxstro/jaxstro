@@ -7,7 +7,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from jaxstro.numerics import (
+from jaxstro.numerics import interpolation, splines
+from jaxstro.numerics.splines import (
     BSpline1D,
     bspline_basis,
     bspline_derivative,
@@ -15,9 +16,7 @@ from jaxstro.numerics import (
     bspline_eval,
     bspline_eval_deboor,
     fit_bspline_lstsq,
-    interpolation,
     open_uniform_knots,
-    splines,
 )
 
 

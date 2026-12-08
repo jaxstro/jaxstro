@@ -121,4 +121,5 @@ def block_tridiagonal_solve_transposed(
     rhs: Float[Array, "n b ..."],
 ) -> Float[Array, "n b ..."]:
     """Solve ``M^T x = rhs`` for the ``M`` the same three bands describe."""
-    return block_tridiagonal_solve(*_transpose_bands(lower, diag, upper), rhs)
+    lower_t, diag_t, upper_t = _transpose_bands(lower, diag, upper)
+    return block_tridiagonal_solve(lower_t, diag_t, upper_t, rhs)

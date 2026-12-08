@@ -721,13 +721,13 @@ def bracket_expand(
     if max_steps < 1:
         raise ValueError("max_steps must be at least 1")
 
-    x0 = jnp.asarray(x0)
-    step = jnp.asarray(step)
-    growth = jnp.asarray(growth)
+    scan_dtype = jnp.result_type(x0, step, growth, jnp.asarray(0.0).dtype)
+    x0 = jnp.asarray(x0, dtype=scan_dtype)
+    step = jnp.asarray(step, dtype=scan_dtype)
+    growth = jnp.asarray(growth, dtype=scan_dtype)
     _raise_if_concrete_false(jnp.all(step > 0.0), "step must be positive")
     _raise_if_concrete_false(jnp.all(growth > 1.0), "growth must be greater than 1")
 
-    scan_dtype = jnp.result_type(x0, step, growth, jnp.float32)
     step_ids = jnp.arange(max_steps, dtype=scan_dtype)
     f0 = f(x0)
     init_found = jnp.asarray(f0 == 0.0, dtype=bool)
@@ -1119,14 +1119,39 @@ __all__ = [
     "PROPOSAL_MIDPOINT",
     "PROPOSAL_LO_ENDPOINT",
     "PROPOSAL_HI_ENDPOINT",
+    "PROPOSAL_INVERSE_QUADRATIC",
+    "ROOT_STATUS_RUNNING",
+    "ROOT_STATUS_EXACT_LO",
+    "ROOT_STATUS_EXACT_HI",
+    "ROOT_STATUS_EXACT_INTERIOR",
+    "ROOT_STATUS_WIDTH_CONVERGED",
+    "ROOT_STATUS_MISSING_BRACKET",
+    "ROOT_STATUS_NONFINITE_EVALUATION",
+    "ROOT_STATUS_MAX_STEPS",
+    "DERIVATIVE_STATUS_CERTIFIED",
+    "DERIVATIVE_STATUS_PRIMAL_FAILED",
+    "DERIVATIVE_STATUS_ASSUMPTIONS_REJECTED",
+    "DERIVATIVE_STATUS_NONFINITE",
+    "DERIVATIVE_STATUS_RESIDUAL_TOO_LARGE",
+    "DERIVATIVE_STATUS_SLOPE_ILL_CONDITIONED",
+    "DERIVATIVE_STATUS_BRACKET_TOO_WIDE",
     "BracketState",
     "BracketProposal",
+    "BracketHistory",
+    "BracketedRootState",
     "RootTrace",
     "BracketedRootResult",
+    "ImplicitRootAssumptions",
+    "ImplicitRootCertificate",
+    "ImplicitRootResult",
     "initialize_bracket",
     "update_bracket",
+    "initialize_bracketed_root_state",
     "propose_bracketed",
+    "advance_bracketed_root",
     "safeguarded_bracketed_root",
+    "map_safeguarded_bracketed_root",
+    "implicit_bracketed_root",
     "bracket_expand",
     "bisect",
     "bisect_many",

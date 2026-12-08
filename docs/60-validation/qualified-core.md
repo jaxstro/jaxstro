@@ -12,13 +12,13 @@ value/failure boundaries, limitations, and independent validation evidence.
   exception: its qualified contract is ownership/non-ownership, CGS dimensional
   policy, and [scale/conversion/default evidence](https://github.com/jaxstro/jaxstro/blob/main/tests/unit/test_units.py).
   It makes no JAX-transform or numerical-failure claim.
-- [`jaxstro.numerics.safeguarded_bracketed_root`](../50-api/change-constraints/rootfinding.md)
+- [`jaxstro.numerics.rootfinding.safeguarded_bracketed_root`](../50-api/change-constraints/rootfinding.md)
   has public analytical-root and typed-failure validation in
   [`tests/validation/test_bracketed_root_algorithms.py`](https://github.com/jaxstro/jaxstro/blob/main/tests/validation/test_bracketed_root_algorithms.py).
-- [`jaxstro.numerics.implicit_bracketed_root`](../50-api/change-constraints/rootfinding.md)
+- [`jaxstro.numerics.rootfinding.implicit_bracketed_root`](../50-api/change-constraints/rootfinding.md)
   has derivative validation in
   [`tests/validation/test_implicit_root_gradients.py`](https://github.com/jaxstro/jaxstro/blob/main/tests/validation/test_implicit_root_gradients.py).
-- [`jaxstro.numerics.universal_kepler_step`](../50-api/change-constraints/kepler.md)
+- [`jaxstro.numerics.kepler.universal_kepler_step`](../50-api/change-constraints/kepler.md)
   has fixed-route derivative validation in
   [`tests/validation/test_kepler_gradients.py`](https://github.com/jaxstro/jaxstro/blob/main/tests/validation/test_kepler_gradients.py).
 

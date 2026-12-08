@@ -5,7 +5,7 @@ jax.config.update("jax_enable_x64", True)
 import jax.numpy as jnp  # noqa: E402
 import pytest  # noqa: E402
 
-from jaxstro.numerics import universal_kepler_step  # noqa: E402
+from jaxstro.numerics.kepler import universal_kepler_step  # noqa: E402
 
 
 def _objective(state: jax.Array, mu: jax.Array, dt: jax.Array) -> jax.Array:

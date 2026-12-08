@@ -28,7 +28,7 @@ def test_machine_inventory_reports_unclassified_callables_and_content_revision()
         (ROOT / "docs/validation/contracts.json").read_text(encoding="utf-8")
     )
     assert payload["source_revision"].startswith("sha256:")
-    assert "jaxstro.numerics.bisect_many" in payload["unclassified_callables"]
+    assert "jaxstro.spatial.assign_particles_to_bins" in payload["unclassified_callables"]
     assert payload["unclassified_callables"] == sorted(
         payload["unclassified_callables"]
     )

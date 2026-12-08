@@ -4,8 +4,8 @@ import jax
 import jax.numpy as jnp
 
 from jaxstro.jaxconfig import enable_high_precision
-from jaxstro.numerics import regular_grid_interp
 from jaxstro.numerics.interpolation import interp1d
+from jaxstro.numerics.regular_grid import regular_grid_interp
 
 from ._common import (
     AuditCheck,

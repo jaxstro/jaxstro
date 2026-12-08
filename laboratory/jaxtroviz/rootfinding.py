@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
-from jaxstro.numerics import (  # noqa: E402
+from jaxstro.numerics.rootfinding import (  # noqa: E402
     PROPOSAL_INVERSE_QUADRATIC,
     PROPOSAL_MIDPOINT,
     PROPOSAL_SECANT,

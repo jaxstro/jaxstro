@@ -147,6 +147,7 @@ ignore = [
 "src/jaxstro/numerics/meshes.py" = ["F821"]
 "src/jaxstro/numerics/operators.py" = ["F821"]
 "src/jaxstro/numerics/random.py" = ["F821"]
+"src/jaxstro/optics/dust_mixture.py" = ["F821"]
 "src/jaxstro/spatial/grid.py" = ["F821"]
 "src/jaxstro/spatial/morton.py" = ["F821"]
 "src/jaxstro/spatial/neighbor.py" = ["F821"]

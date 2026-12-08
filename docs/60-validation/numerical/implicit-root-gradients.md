@@ -7,31 +7,31 @@ Artifact version: `1`
 | Metric identity | Symbol | Value | Units | Status |
 | --- | --- | ---: | --- | --- |
 | exponential.absolute_residual | `abs(f(x_star))` | 0.0 | function units | info |
-| exponential.ad_derivative | `dx_star/dtheta|AD` | 0.5 | coordinate units per parameter unit | info |
-| exponential.analytic_derivative | `dx_star/dtheta|analytic` | 0.5 | coordinate units per parameter unit | info |
+| exponential.ad_derivative | `dx_star/dtheta\|AD` | 0.5 | coordinate units per parameter unit | info |
+| exponential.analytic_derivative | `dx_star/dtheta\|analytic` | 0.5 | coordinate units per parameter unit | info |
 | exponential.bracket_width | `Delta_x` | 0.0 | coordinate units | info |
 | exponential.certificate | `I_certified` | 1 | dimensionless | info |
-| exponential.fd_derivative | `dx_star/dtheta|FD` | 0.5000000000088267 | coordinate units per parameter unit | info |
+| exponential.fd_derivative | `dx_star/dtheta\|FD` | 0.5000000000088267 | coordinate units per parameter unit | info |
 | exponential.relative_ad_analytic_error | `R_AD,analytic` | 0.0 | dimensionless | info |
 | exponential.relative_ad_fd_error | `R_AD,FD` | 1.7653434269648046e-11 | dimensionless | info |
 | exponential.root | `x_star` | 0.6931471805599453 | coordinate units | info |
 | exponential.slope_magnitude | `abs(df/dx)` | 2.0 | function units per coordinate unit | info |
 | linear.absolute_residual | `abs(f(x_star))` | 0.0 | function units | info |
-| linear.ad_derivative | `dx_star/dtheta|AD` | 1.0 | coordinate units per parameter unit | info |
-| linear.analytic_derivative | `dx_star/dtheta|analytic` | 1.0 | coordinate units per parameter unit | info |
+| linear.ad_derivative | `dx_star/dtheta\|AD` | 1.0 | coordinate units per parameter unit | info |
+| linear.analytic_derivative | `dx_star/dtheta\|analytic` | 1.0 | coordinate units per parameter unit | info |
 | linear.bracket_width | `Delta_x` | 0.0 | coordinate units | info |
 | linear.certificate | `I_certified` | 1 | dimensionless | info |
-| linear.fd_derivative | `dx_star/dtheta|FD` | 1.0000000000065512 | coordinate units per parameter unit | info |
+| linear.fd_derivative | `dx_star/dtheta\|FD` | 1.0000000000065512 | coordinate units per parameter unit | info |
 | linear.relative_ad_analytic_error | `R_AD,analytic` | 0.0 | dimensionless | info |
 | linear.relative_ad_fd_error | `R_AD,FD` | 6.551204023665206e-12 | dimensionless | info |
 | linear.root | `x_star` | 2.0 | coordinate units | info |
 | linear.slope_magnitude | `abs(df/dx)` | 1.0 | function units per coordinate unit | info |
 | quadratic.absolute_residual | `abs(f(x_star))` | 4.440892098500626e-16 | function units | info |
-| quadratic.ad_derivative | `dx_star/dtheta|AD` | 0.3535533905932738 | coordinate units per parameter unit | info |
-| quadratic.analytic_derivative | `dx_star/dtheta|analytic` | 0.35355339059327373 | coordinate units per parameter unit | info |
+| quadratic.ad_derivative | `dx_star/dtheta\|AD` | 0.3535533905932738 | coordinate units per parameter unit | info |
+| quadratic.analytic_derivative | `dx_star/dtheta\|analytic` | 0.35355339059327373 | coordinate units per parameter unit | info |
 | quadratic.bracket_width | `Delta_x` | 1.7763568394002505e-14 | coordinate units | info |
 | quadratic.certificate | `I_certified` | 1 | dimensionless | info |
-| quadratic.fd_derivative | `dx_star/dtheta|FD` | 0.35355339059739416 | coordinate units per parameter unit | info |
+| quadratic.fd_derivative | `dx_star/dtheta\|FD` | 0.35355339059739416 | coordinate units per parameter unit | info |
 | quadratic.relative_ad_analytic_error | `R_AD,analytic` | 1.5700924586837752e-16 | dimensionless | info |
 | quadratic.relative_ad_fd_error | `R_AD,FD` | 1.1654168283690369e-11 | dimensionless | info |
 | quadratic.root | `x_star` | 1.414213562373095 | coordinate units | info |
@@ -218,11 +218,11 @@ environment is an emission snapshot; --check gates deterministic controls, schem
   },
   "environment": {
     "device": "cpu:0",
-    "git_revision": "a3f0d4bd563555e67a3ec0ca8e1ed0e8be671f60",
+    "git_revision": "99b0739f374e72e5c027feda8553c5243a72f617",
     "jax_backend": "cpu",
     "jax_version": "0.10.1",
-    "measured_at_utc": "2026-07-13T03:01:34.508984+00:00",
-    "platform": "macOS-26.1-arm64-arm-64bit-Mach-O",
+    "measured_at_utc": "2026-12-08T00:24:36.575554+00:00",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
     "python_version": "3.13.7",
     "working_tree_dirty": true
   },

@@ -7,12 +7,12 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from jaxstro.numerics import (
+from jaxstro.numerics.hermite_grid import (
     hermite_grid_eval,
     hermite_grid_interp,
     hermite_grid_nodes,
-    regular_grid_interp,
 )
+from jaxstro.numerics.regular_grid import regular_grid_interp
 
 X = jnp.array([0.0, 0.7, 1.5, 2.0, 3.1])
 Y = jnp.array([-1.0, 0.0, 0.4, 2.0])

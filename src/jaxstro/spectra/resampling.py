@@ -7,8 +7,9 @@ from typing import Any
 
 import jax.numpy as jnp
 
-from jaxstro.numerics import conservative_remap_1d, interpolation
+from jaxstro.numerics import interpolation
 from jaxstro.numerics.checks import try_concrete_bool
+from jaxstro.numerics.meshes import conservative_remap_1d
 
 from .plan import CoveragePolicy, PointResamplingMethod, SpectralPlan
 from .types import (

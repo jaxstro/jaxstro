@@ -14,9 +14,9 @@ from jaxstro.contracts.profiles import QUALIFIED_CORE_MODULES_V1, QUALIFIED_CORE
 def test_qualified_core_v1_is_evidence_complete() -> None:
     assert QUALIFIED_CORE_MODULES_V1 == ("jaxstro.units",)
     assert QUALIFIED_CORE_V1 == (
-        "jaxstro.numerics.safeguarded_bracketed_root",
-        "jaxstro.numerics.implicit_bracketed_root",
-        "jaxstro.numerics.universal_kepler_step",
+        "jaxstro.numerics.rootfinding.safeguarded_bracketed_root",
+        "jaxstro.numerics.rootfinding.implicit_bracketed_root",
+        "jaxstro.numerics.kepler.universal_kepler_step",
     )
     module = get_module_contract(QUALIFIED_CORE_MODULES_V1[0])
     assert module.maturity is MaturityLevel.VALIDATED
@@ -33,7 +33,7 @@ def test_qualified_core_v1_is_evidence_complete() -> None:
         assert any(
             item.kind is EvidenceKind.VALIDATION_TEST for item in contract.evidence
         )
-    kepler = get_callable_contract("jaxstro.numerics.universal_kepler_step")
+    kepler = get_callable_contract("jaxstro.numerics.kepler.universal_kepler_step")
     transforms = {item.transform: item.support for item in kepler.transforms}
     assert transforms == {
         "jit": SupportLevel.SUPPORTED,

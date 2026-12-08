@@ -32,7 +32,7 @@ from jaxstro.evidence import (  # noqa: E402
     check_artifact,
     emit_artifact,
 )
-from jaxstro.numerics import (  # noqa: E402
+from jaxstro.numerics.rootfinding import (  # noqa: E402
     ImplicitRootAssumptions,
     implicit_bracketed_root,
 )

@@ -33,7 +33,7 @@ from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
-from jaxtyping import Array, Float, Complex
+from jaxtyping import Array, Complex, Float
 
 
 class MieEfficiencies(NamedTuple):

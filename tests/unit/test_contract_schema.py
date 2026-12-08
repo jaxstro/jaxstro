@@ -25,7 +25,7 @@ def test_callable_contract_is_frozen_and_uses_validated_vocabulary() -> None:
     )
     contract = CallableContract(
         id="numerics.safeguarded_bracketed_root",
-        import_path="jaxstro.numerics.safeguarded_bracketed_root",
+        import_path="jaxstro.numerics.rootfinding.safeguarded_bracketed_root",
         purpose="Auditable value-first scalar root solve.",
         domain="Finite scalar endpoints and residuals.",
         outputs="BracketedRootResult",

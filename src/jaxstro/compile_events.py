@@ -65,21 +65,23 @@ class CompileEvents:
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _active: bool = False
 
-    def _on_duration(self, event: str, duration: float, **kwargs: Any) -> None:
+    def _on_duration(
+        self, event: str, duration_secs: float, **kwargs: str | int
+    ) -> None:
         if not self._active:
             return
         with self._lock:
-            self.seconds[event] += duration
+            self.seconds[event] += duration_secs
             self.counts[event] += 1
             stage = _STAGES.get(event)
             if stage is None:
                 return
             fun = str(kwargs.get("fun_name", "?"))
             if event == BACKEND:
-                self.by_fun[fun] += duration
-            self.by_stage_fun[stage][fun] += duration
+                self.by_fun[fun] += duration_secs
+            self.by_stage_fun[stage][fun] += duration_secs
             thread = threading.current_thread().name
-            self.by_thread[f"{self.phase}:{thread}" if self.phase else thread][stage] += duration
+            self.by_thread[f"{self.phase}:{thread}" if self.phase else thread][stage] += duration_secs
 
     def _on_event(self, event: str, **kwargs: Any) -> None:
         if self._active:

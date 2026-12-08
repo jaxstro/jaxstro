@@ -3,7 +3,7 @@
 QUALIFIED_CORE_MODULES_V1: tuple[str, ...] = ("jaxstro.units",)
 
 QUALIFIED_CORE_V1: tuple[str, ...] = (
-    "jaxstro.numerics.safeguarded_bracketed_root",
-    "jaxstro.numerics.implicit_bracketed_root",
-    "jaxstro.numerics.universal_kepler_step",
+    "jaxstro.numerics.rootfinding.safeguarded_bracketed_root",
+    "jaxstro.numerics.rootfinding.implicit_bracketed_root",
+    "jaxstro.numerics.kepler.universal_kepler_step",
 )

@@ -12,7 +12,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from jaxstro.numerics import integration
+from jaxstro import quad
 
 
 def _progenax_reference(y, dx, axis=-1):
@@ -43,7 +43,7 @@ class TestUniformParity:
 
     @pytest.mark.parametrize("y,dx", PARITY_CASES)
     def test_byte_for_byte(self, y, dx):
-        got = integration.cumulative_trapz(y, dx=dx)
+        got = quad.cumulative_trapezoid(y, dx=dx)
         ref = _progenax_reference(y, dx=dx)
         assert jnp.array_equal(got, ref), (
             f"not byte-identical: max|diff|={float(jnp.max(jnp.abs(got - ref))):.3e}"
@@ -57,18 +57,18 @@ class TestUniformParity:
             ]
         )
         dx = 0.37
-        got = integration.cumulative_trapz(y, dx=dx, axis=1)
+        got = quad.cumulative_trapezoid(y, dx=dx, axis=1)
         ref = _progenax_reference(y, dx=dx, axis=1)
         assert jnp.array_equal(got, ref)
 
     def test_starts_at_zero(self):
         y = jnp.array([3.0, 1.0, 4.0, 1.0, 5.0])
-        out = integration.cumulative_trapz(y, dx=0.2)
+        out = quad.cumulative_trapezoid(y, dx=0.2)
         assert out[0] == 0.0
 
     def test_default_dx_is_one(self):
         y = jnp.array([1.0, 1.0, 1.0, 1.0])
-        out = integration.cumulative_trapz(y)
+        out = quad.cumulative_trapezoid(y)
         # unit-spacing trapezoid of ones: 0, 1, 2, 3
         assert jnp.array_equal(out, jnp.array([0.0, 1.0, 2.0, 3.0]))
 
@@ -79,7 +79,7 @@ class TestNonUniformPath:
     def test_matches_cumulative_trapezoid_nonuniform(self):
         x = jnp.array([0.0, 0.5, 1.5, 1.7, 4.0])
         y = jnp.array([1.0, 2.0, 0.5, 3.0, -1.0])
-        out = integration.cumulative_trapz(y, x=x)
+        out = quad.cumulative_trapezoid(y, x=x)
         # Reference: leading 0 + cumsum of 0.5*(y_i+y_{i+1})*(x_{i+1}-x_i)
         dx = jnp.diff(x)
         incr = 0.5 * (y[:-1] + y[1:]) * dx
@@ -89,8 +89,8 @@ class TestNonUniformPath:
     def test_ends_at_total_nonuniform(self):
         x = jnp.array([0.0, 0.5, 1.5, 1.7, 4.0])
         y = jnp.array([1.0, 2.0, 0.5, 3.0, -1.0])
-        out = integration.cumulative_trapz(y, x=x)
-        total = integration.trapz(y, x=x)
+        out = quad.cumulative_trapezoid(y, x=x)
+        total = quad.trapezoid(y, x=x)
         assert jnp.allclose(out[-1], total)
 
 
@@ -102,7 +102,7 @@ class TestGradChecks:
         dx = 0.25
 
         def f(yv):
-            return jnp.sum(integration.cumulative_trapz(yv, dx=dx) ** 2)
+            return jnp.sum(quad.cumulative_trapezoid(yv, dx=dx) ** 2)
 
         ad = jax.grad(f)(y)
         # finite differences
@@ -119,7 +119,7 @@ class TestGradChecks:
         y = jnp.array([1.0, 2.0, 0.5, 3.0, -1.0])
 
         def f(yv):
-            return jnp.sum(integration.cumulative_trapz(yv, x=x) ** 2)
+            return jnp.sum(quad.cumulative_trapezoid(yv, x=x) ** 2)
 
         ad = jax.grad(f)(y)
         eps = 1e-6
@@ -133,13 +133,13 @@ class TestGradChecks:
     def test_jacrev_dx_path(self):
         y = jnp.array([0.5, 1.0, -0.5, 2.0])
         dx = 0.5
-        jac = jax.jacrev(lambda yv: integration.cumulative_trapz(yv, dx=dx))(y)
-        # cumulative_trapz is linear in y, so the Jacobian is constant; verify it
+        jac = jax.jacrev(lambda yv: quad.cumulative_trapezoid(yv, dx=dx))(y)
+        # cumulative_trapezoid is linear in y, so the Jacobian is constant; verify it
         # matches a finite-difference Jacobian.
         eps = 1e-6
-        base = integration.cumulative_trapz(y, dx=dx)
+        base = quad.cumulative_trapezoid(y, dx=dx)
         fd = np.zeros((y.shape[0], y.shape[0]))
         for j in range(y.shape[0]):
-            pert = integration.cumulative_trapz(y.at[j].add(eps), dx=dx)
+            pert = quad.cumulative_trapezoid(y.at[j].add(eps), dx=dx)
             fd[:, j] = np.asarray((pert - base) / eps)
         np.testing.assert_allclose(np.asarray(jac), fd, rtol=1e-5, atol=1e-7)

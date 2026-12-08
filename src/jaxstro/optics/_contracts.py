@@ -1,6 +1,6 @@
 from jaxstro.contracts import ExecutionBoundary
-from jaxstro.contracts.schema import MaturityLevel
 from jaxstro.contracts._core import module_contract
+from jaxstro.contracts.schema import MaturityLevel
 
 MODULE_CONTRACT = module_contract(
     "optics",

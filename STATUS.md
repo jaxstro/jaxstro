@@ -1,8 +1,15 @@
 # jaxstro — status
 
-Updated: 2026-10-24
+Updated: 2026-12-07
 
 ## Current checkpoint
+
+- 2026-12-07: Phase 1 hardening (`ARC-03`, `ARC-09`, `ARC-16`, `DOC-13`, and P0/P1 audit fixes, local uncommitted):
+  - Fixed `ruff` (`dust_mixture.py`, `jaxconfig.py`) and `mypy` (`compile_events.py`, `block_tridiagonal.py`) defects; registered `datastore`, `registry` (`_contracts.py`), and `winds` sidecar contracts (`PUBLIC_MODULES` now includes both; `CLAUDE.md` package map updated); removed unused `symmetric=True` / `NotImplementedError` from `spatial.assign_particles_to_bins` and cleared `spatial/` TODO blocks.
+  - Fixed numerical/AD/x64 defects: `inverse_cdf_draw` uses `quad.sampled.cumulative_trapezoid` and a double-where scale-invariant zero-total guard; `lane_emden` `_polytropic_rhs`, `solve_polytrope`, and `_output_points` use double-where guards and `eqx.error_if` for traced `xi_out` / `xi_max` bounds under `jit`/`grad`; `stats._floating_dtype` and `rootfinding.bracket_expand` respect `jax_enable_x64`.
+  - Removed `jaxstro.numerics.integration`, `jaxstro.numerics.quadrature`, and flat `jaxstro.numerics` callable re-exports (`__all__` now exports the 25 owner submodules, with `lane_emden` lazy via `__getattr__`); added missing public symbols to `rootfinding.__all__`; migrated internal source (`spectra/resampling.py`), tests, examples, scripts, laboratory, contracts, `QUALIFIED_CORE_V1`, `docs/60-validation/qualified-core.md`, and API/migration pages; regenerated `contracts.json`, `contracts.md`, `investigations/registry.json`, `implicit-root-gradients.json`, and `evidence-index.{json,md}`.
+  - Added missing API pages (`hermite-grid.md`, `block-tridiagonal.md`, `API_OWNERS` = 43) and cleared the two pre-existing docs test failures (flattened `Programs` TOC wrapper in `docs/myst.yml` and replaced em-dashes in `unit-aware-scientific-computing.md`).
+  - Verified locally: `ruff` clean, `mypy` clean on 167 source files, 385 owner unit tests and 162 validation/integration tests pass, 3 investigation examples run cleanly, and contract/workflow/evidence `--check` gates pass. Sibling `radax` migrated to `jaxstro.quad.gauss_legendre_nodes` (`9272f87`, unpushed, 24 tests pass); `stellax` (3 files) and `progenax` (5 `gauss_legendre_nodes` sites) remain queued.
 
 - 2026-10-24: `jaxstro.winds.cool` gains `cranmer_saar11_wind` (Cranmer & Saar 2011, from the
   paper's equations; the photospheric density is an input) and V2 comparisons for both cool
@@ -148,18 +155,14 @@ Updated: 2026-10-24
 
 ## Next
 
-next: QD-11 QAGS-style extrapolation remains queued — see `docs/plans/2026-09-24-handoff-quad-sota.md`
-blocker: fluxax `0321bcc` and progenax `cc3a0e1` are committed but unpushed, alongside other sessions' commits; Anna to decide the push
+next: Phase 2 progenax hardening (migrate 5 gauss_legendre_nodes imports and complete planned fixes) once Anna approves jaxstro Phase 1 closeout; QD-11 QAGS-style extrapolation remains queued in docs/plans/2026-09-24-handoff-quad-sota.md
+blocker: fluxax 0321bcc, progenax cc3a0e1, and radax 9272f87 are committed locally unpushed; jaxstro Phase 1 edits are uncommitted pending review; stellax (3 flat-import files) requires migration in its session
 
 1. QD-11 extrapolation, Phase 1 (`gradient="stop"`).
-2. ARC-03/ARC-09: remove the flat `numerics` re-exports and compatibility
-   modules (gravax migrated on its feature branch `551d4238`).
-3. Run the Phase B observed process/device-memory campaign when that scientific
-   performance decision is scheduled.
-4. Use the single consolidated checkpoint review to decide Phase B release
-   closure without broadening the method or geometry scope.
-5. Freeze the Progenax to Informax Stage 1 example before a quantity-boundary
-   comparison; the planned program does not authorize a sibling migration.
+2. Migrate `stellax` (3 files) and `progenax` (5 `gauss_legendre_nodes` sites in Phase 2) to complete sibling migration after `ARC-03`/`ARC-09`.
+3. Run the Phase B observed process/device-memory campaign when that scientific performance decision is scheduled.
+4. Use the single consolidated checkpoint review to decide Phase B release closure without broadening the method or geometry scope.
+5. Freeze the Progenax to Informax Stage 1 example before a quantity-boundary comparison; the planned program does not authorize a sibling migration.
 
 ## Scientific boundary
 

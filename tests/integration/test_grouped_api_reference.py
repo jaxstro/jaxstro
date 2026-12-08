@@ -26,9 +26,11 @@ API_OWNERS = {
     "change-constraints/ode.md": "jaxstro.numerics.ode",
     "approximation-integration/interpolation.md": "jaxstro.numerics.interpolation",
     "approximation-integration/regular-grid.md": "jaxstro.numerics.regular_grid",
+    "approximation-integration/hermite-grid.md": "jaxstro.numerics.hermite_grid",
     "approximation-integration/splines.md": "jaxstro.numerics.splines",
     "approximation-integration/quad.md": "jaxstro.quad",
     "linear-structure/linear-algebra.md": "jaxstro.numerics.linear_algebra",
+    "linear-structure/block-tridiagonal.md": "jaxstro.numerics.block_tridiagonal",
     "linear-structure/compensated.md": "jaxstro.numerics.compensated",
     "linear-structure/operators.md": "jaxstro.numerics.operators",
     "linear-structure/special.md": "jaxstro.numerics.special",
@@ -77,10 +79,7 @@ PRIVATE_NUMERICS_MODULE_EXCLUSIONS = {
     "_implicit_root": "private rootfinding implementation",
 }
 
-COMPATIBILITY_NUMERICS_MODULE_EXCLUSIONS = {
-    "integration": "temporary sampled-integration compatibility import",
-    "quadrature": "temporary fixed-helper compatibility import",
-}
+COMPATIBILITY_NUMERICS_MODULE_EXCLUSIONS: dict[str, str] = {}
 
 REQUIRED_SECTIONS = (
     "## Owner import path",
@@ -139,7 +138,7 @@ def test_api_landing_teaches_route_first_owner_qualified_imports() -> None:
     text = (API_ROOT / "api.md").read_text(encoding="utf-8")
     assert "from jaxstro.numerics import rootfinding" in text
     assert "from jaxstro.numerics.rootfinding import safeguarded_bracketed_root" in text
-    assert "are legacy inventory" in text
+    assert "have been removed" in text
     assert "not the canonical documentation path" in text
     assert "Planned Jaxstro capability" not in text
 
@@ -150,7 +149,7 @@ def test_quad_owner_page_teaches_canonical_and_legacy_boundaries() -> None:
     assert "from jaxstro import quad" in text
     assert "jaxstro.numerics.integration" in text
     assert "jaxstro.numerics.quadrature" in text
-    assert "temporary compatibility" in text
+    assert "have been removed" in text
     assert "does not yet provide adaptive integration" not in text
 
 
@@ -275,7 +274,7 @@ def test_sampling_reference_matches_runtime_signatures_and_contracts() -> None:
         "`weight` and `grid` are one-dimensional floating arrays with matching shape",
         "`unif` is a scalar floating deviate",
         "uniformly spaced",
-        "`cdf[-1] + reg`",
+        "scale-invariant `total > 0` guard",
         "zero-total",
         "`grid[-1]`",
         "differentiable with respect to `weight` and `unif`",
@@ -305,7 +304,7 @@ def test_generated_manifest_counts_the_current_api_surface() -> None:
     routes = json.loads((DOCS / "route-manifest.json").read_text(encoding="utf-8"))
 
     # + composition (2026-09-23, hydrax F13), + registry (2026-10-02),
-    # + lagrangian_remap (2026-10-03)
-    assert len(API_OWNERS) == 41
+    # + lagrangian_remap (2026-10-03), + hermite_grid & block_tridiagonal (2026-12-07)
+    assert len(API_OWNERS) == 43
     assert "jaxstro.quad" in API_OWNERS.values()
     assert all(f"50-api/{page}" in routes for page in API_OWNERS)

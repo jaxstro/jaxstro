@@ -198,7 +198,7 @@ dependencies or replacements for the current `UnitSystem` contract.
 
 ## Proposed phases
 
-### Phase 0 — charter, baseline, and success claims
+### Phase 0: charter, baseline, and success claims
 
 Record the exact Progenax, Informax, and Jaxstro revisions and the selected
 Stage 1 configuration. Make a compact ledger for $(r_a,M,r_h)$, radial bins,
@@ -213,7 +213,7 @@ supplies no new tolerance or physical assumption.
 **Exit:** a reviewable baseline and unit ledger. A missing unit convention or
 unresolved physical assumption is assigned to its owner before Phase 1.
 
-### Phase 1 — test the physical boundary
+### Phase 1: test the physical boundary
 
 Use the existing `jaxstro.quantity` conversion and compatibility rules to
 check heterogeneous parameter roles and velocity inputs in a small consumer
@@ -226,7 +226,7 @@ inputs. Keep the old example as the comparison reference during this phase.
 every conversion. If a factor differs, identify its convention and source
 before changing the calculation. No new public Quantity API is presumed.
 
-### Phase 2 — compare unit-system architectures
+### Phase 2: compare unit-system architectures
 
 Keep the frozen Stage 1 workload as the consumer baseline. Compare the current
 Jaxstro path with isolated SaiUnit and Unxt paths where each can express the
@@ -271,7 +271,7 @@ maintenance or runtime cost, present that evidence and a proposed alternative fo
 decision. The comparison does not silently change ADR 0006 or migrate sibling
 packages.
 
-### Phase 3 — specify physical quantity semantics
+### Phase 3: specify physical quantity semantics
 
 Specify one public `Quantity` container with a static semantic kind. Its
 contract must distinguish multiplicative quantities, points on affine scales,
@@ -321,7 +321,7 @@ round trips, nonlinear domains, and explicit-context ambiguity. A dimensionally
 consistent expression is still subject to physical-model and numerical-domain
 checks.
 
-### Phase 4 — build the unit-aware mathematical surface
+### Phase 4: build the unit-aware mathematical surface
 
 Inventory the operations used by real Jaxstro ecosystem workloads. Cover
 coherent families rather than isolated aliases: array creation and shape,
@@ -350,7 +350,7 @@ the public coverage matrix matches executable tests. This phase does not
 promise arbitrary `jax.numpy` compatibility without an architecture that
 demonstrates it.
 
-### Phase 5 — unit-aware calculus and inference contracts
+### Phase 5: unit-aware calculus and inference contracts
 
 Check the units of each column of $J_\theta=\partial\sigma/\partial\theta$.
 Check that $J_\theta\,\mathrm{diag}(\theta)$ has velocity units and that its
@@ -419,7 +419,7 @@ cotangent maps, likelihood measure, and unit-representation invariance results.
 Informax retains inference and observing-design policy; Jaxstro owns only
 reusable mathematical and unit contracts.
 
-### Phase 6 — exercise independent ecosystem workflows
+### Phase 6: exercise independent ecosystem workflows
 
 Apply the accepted architecture to the Stage 2 survey-depth design. Trace distance,
 proper-motion conversion, per-star velocity error, dispersion variance, and
@@ -455,7 +455,7 @@ physical-model limits, performance, and a bounded scientific claim. Stage 2
 alone is a second use case, not an
 independent package consumer or proof of survey realism.
 
-### Phase 7 — qualify performance and the shared contract
+### Phase 7: qualify performance and the shared contract
 
 The selected policy is to set performance limits per representative workload,
 before its qualification run. Each limit names the workload, shape and batch
@@ -511,7 +511,7 @@ matrix; passing one lane cannot qualify another. The performance record
 includes expected and observed specialization counts, numerical accuracy,
 and explicitly delimited timing stages.
 
-### Phase 8 — adopt across the ecosystem in the post-v1 cycle
+### Phase 8: adopt across the ecosystem in the post-v1 cycle
 
 Inventory every package in the current ecosystem map in `README.md`
 and classify its physical public inputs, outputs, state, observables, numerical

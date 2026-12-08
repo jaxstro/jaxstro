@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import pytest
 
 from jaxstro.numerics import distributions
-from jaxstro.numerics.integration import trapz
+from jaxstro.quad import trapezoid as trapz
 
 
 class TestNormal:

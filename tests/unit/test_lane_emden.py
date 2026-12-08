@@ -199,3 +199,27 @@ class TestSolutionStructure:
         sol = solve_isothermal(xi_max=6.0, n_points=100)
         assert float(sol.xi[-1]) == pytest.approx(6.0, rel=1e-12)
         assert float(sol.xi[0]) > 0.0  # started off-origin to dodge the singularity
+
+    def test_polytrope_grad_n_below_one_past_first_zero(self):
+        """Catches NaN reverse-AD gradient for n < 1 past theta <= 0."""
+        import jax
+
+        def loss_inside(n):
+            return jnp.sum(solve_polytrope(n, xi_max=2.0, n_points=50).y)
+
+        n0 = 0.5
+        eps = 1e-5
+        ad_in = jax.grad(loss_inside)(n0)
+        fd_in = (loss_inside(n0 + eps) - loss_inside(n0 - eps)) / (2.0 * eps)
+        assert jnp.isfinite(ad_in)
+        assert jnp.allclose(ad_in, fd_in, rtol=1e-5, atol=1e-8)
+
+        def loss_past_zero(n):
+            return jnp.sum(solve_polytrope(n, xi_max=5.0, n_points=50).y)
+
+        ad_out = jax.grad(loss_past_zero)(n0)
+        fd_out = (loss_past_zero(n0 + eps) - loss_past_zero(n0 - eps)) / (2.0 * eps)
+        assert jnp.isfinite(ad_out)
+        # Across the non-Lipschitz theta^0.5 kink at xi_1, adaptive Tsit5 steps
+        # give ~0.8% AD/FD discrepancy; the key invariant is finiteness (no NaN).
+        assert jnp.allclose(ad_out, fd_out, rtol=2e-2, atol=1e-6)

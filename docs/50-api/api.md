@@ -63,9 +63,8 @@ Or import a symbol directly from the module that owns it:
 from jaxstro.numerics.rootfinding import safeguarded_bracketed_root
 ```
 
-Flat callable re-exports from `jaxstro.numerics` are legacy inventory.
-They remain importable for now, but they are not the canonical documentation path.
-This reference does not change runtime exports.
+Flat callable re-exports from `jaxstro.numerics` have been removed.
+They are not part of the runtime API and are not the canonical documentation path.
 
 ## Method owners
 
@@ -79,8 +78,8 @@ This reference does not change runtime exports.
   [](./approximation-integration/splines.md), and
   [`jaxstro.quad`](./approximation-integration/quad.md). The
   [sampled-integration](./approximation-integration/integration.md) and
-  [fixed-quadrature](./approximation-integration/quadrature.md) pages document
-  temporary compatibility paths, not current owners.
+  [fixed-quadrature](./approximation-integration/quadrature.md) pages record the
+  retired legacy paths removed in favor of `jaxstro.quad`.
 - **Linear structure:** [](./linear-structure/linear-algebra.md),
   [](./linear-structure/compensated.md), [](./linear-structure/operators.md), and
   [](./linear-structure/special.md).

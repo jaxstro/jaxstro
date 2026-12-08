@@ -8,7 +8,7 @@ import numpy as np
 from matplotlib.figure import Figure
 
 from jaxstro.jaxconfig import enable_high_precision
-from jaxstro.numerics import bspline_basis, open_uniform_knots
+from jaxstro.numerics.splines import bspline_basis, open_uniform_knots
 
 from .style import NEUTRAL, PALETTE, POSITIVE, polish_axes, setup_style
 

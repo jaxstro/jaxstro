@@ -4,7 +4,7 @@ import jax
 import jax.numpy as jnp
 
 from jaxstro.jaxconfig import enable_high_precision
-from jaxstro.numerics import (
+from jaxstro.numerics.rootfinding import (
     ImplicitRootAssumptions,
     implicit_bracketed_root,
     safeguarded_bracketed_root,

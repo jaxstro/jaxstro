@@ -85,12 +85,16 @@ def species_cross_sections(
 
 def mixture_optics(species: Sequence[SpeciesCrossSections]) -> MixtureOptics:
     """kappa per gram of the whole mixture and its scattering-weighted g (module doc)."""
-    mass = sum(s.mass_g for s in species)
-    s_sca = sum(s.sigma_sca_cm2 for s in species)
+    if not species:
+        raise ValueError("mixture_optics requires at least one species")
+    mass = jnp.sum(jnp.stack([s.mass_g for s in species]), axis=0)
+    s_abs = jnp.sum(jnp.stack([s.sigma_abs_cm2 for s in species]), axis=0)
+    s_sca = jnp.sum(jnp.stack([s.sigma_sca_cm2 for s in species]), axis=0)
+    s_sca_g = jnp.sum(jnp.stack([s.sigma_sca_g_cm2 for s in species]), axis=0)
     return MixtureOptics(
-        sum(s.sigma_abs_cm2 for s in species) / mass,
+        s_abs / mass,
         s_sca / mass,
-        sum(s.sigma_sca_g_cm2 for s in species) / s_sca,
+        s_sca_g / s_sca,
     )
 
 

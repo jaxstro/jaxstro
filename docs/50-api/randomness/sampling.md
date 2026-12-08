@@ -42,11 +42,12 @@ defined through it. Its `n` argument is static under JIT.
 ## Failure behavior
 
 `inverse_cdf_draw` builds a cumulative trapezoid and normalizes it by
-`cdf[-1] + reg`. At zero-total weight, the guard produces an all-zero CDF and
-interpolation clamps the supported draw to `grid[-1]`; callers that consider a
-zero total invalid must enforce that precondition. Shape mismatches, a grid
-shorter than two points, nonuniform spacing, and out-of-contract values are not
-eagerly validated.
+`cdf[-1]` using a scale-invariant `total > 0` guard (the `reg` keyword is
+retained in the signature for backwards compatibility). At zero-total weight,
+the guard produces an all-zero CDF and interpolation clamps the supported draw
+to `grid[-1]`; callers that consider a zero total invalid must enforce that
+precondition. Shape mismatches, a grid shorter than two points, nonuniform
+spacing, and out-of-contract values are not eagerly validated.
 
 `stratified_uniform` raises `ValueError` when static `n < 1`. Invalid key or
 bound inputs propagate from JAX. Neither function assesses Monte Carlo

@@ -2,24 +2,33 @@ import subprocess
 import sys
 
 
-def test_canonical_and_legacy_paths_match_in_a_clean_process() -> None:
+def test_canonical_quad_surface_and_removed_legacy_numerics_paths() -> None:
     code = r"""
-import jax.numpy as jnp
+import importlib
 import jaxstro
-from jaxstro.numerics import integration, quadrature
 
-y = jnp.array([1.0, -2.0, 3.0, -4.0, 5.0])
-assert jnp.array_equal(
-    jaxstro.quad.cumulative_trapezoid(y, dx=0.3),
-    integration.cumulative_trapz(y, dx=0.3),
-)
-assert jaxstro.quad.gauss_hermite_nodes is quadrature.gauss_hermite_nodes
-assert jaxstro.numerics.gauss_hermite_nodes is jaxstro.quad.gauss_hermite_nodes
-assert jaxstro.quad.gauss_legendre_nodes is quadrature.gauss_legendre_nodes
-assert jaxstro.quad.gauss_laguerre_nodes is quadrature.gauss_laguerre_nodes
-assert jaxstro.quad.clenshaw_curtis_nodes is quadrature.clenshaw_curtis_nodes
 assert jaxstro.quad.gauss_legendre_nodes.__module__ == "jaxstro.quad._recurrence"
 assert jaxstro.quad.gauss_laguerre_nodes.__module__ == "jaxstro.quad._recurrence"
 assert jaxstro.quad.clenshaw_curtis_nodes.__module__ == "jaxstro.quad._chebyshev"
+assert jaxstro.quad.gauss_hermite_nodes.__module__ == "jaxstro.quad._hermite"
+assert jaxstro.quad.cumulative_trapezoid.__module__ == "jaxstro.quad.sampled"
+
+for removed_module in ("jaxstro.numerics.integration", "jaxstro.numerics.quadrature"):
+    try:
+        importlib.import_module(removed_module)
+    except ModuleNotFoundError:
+        pass
+    else:
+        raise AssertionError(f"Expected {removed_module} to be removed")
+
+for removed_attr in (
+    "integration",
+    "quadrature",
+    "gauss_hermite_nodes",
+    "gauss_legendre_nodes",
+    "trapz",
+    "cumulative_trapz",
+):
+    assert not hasattr(jaxstro.numerics, removed_attr), removed_attr
 """
     subprocess.run([sys.executable, "-c", code], check=True)

@@ -43,6 +43,8 @@ docs/provenance/registry/lane_emden.yaml.
 from typing import NamedTuple
 
 import diffrax
+import equinox as eqx
+import jax
 import jax.numpy as jnp
 import optimistix
 from jaxtyping import Array, Float
@@ -98,8 +100,10 @@ def _polytropic_rhs(xi, state, args):
     """
     (n,) = args
     theta, u = state
-    theta_pos = jnp.maximum(theta, 0.0)
-    return jnp.array([u, -(theta_pos**n) - 2.0 * u / xi])
+    positive = theta > 0.0
+    theta_safe = jnp.where(positive, theta, 1.0)
+    source = jnp.where(positive, theta_safe**n, 0.0)
+    return jnp.array([u, -source - 2.0 * u / xi])
 
 
 def _isothermal_y0():
@@ -129,12 +133,24 @@ def _output_points(xi_max, n_points, xi_out):
         return jnp.linspace(XI_0, xi_max, n_points)
 
     xi_out = jnp.asarray(xi_out, dtype=float)
-    lo, hi = float(jnp.min(xi_out)), float(jnp.max(xi_out))
+    xi_max_arr = jnp.asarray(xi_max, dtype=xi_out.dtype)
+    traced_errors = (
+        jax.errors.ConcretizationTypeError,
+        jax.errors.TracerArrayConversionError,
+        TypeError,
+    )
     try:
-        upper = float(xi_max)
-    except Exception:  # xi_max is traced; its bound cannot be checked eagerly
+        lo: float | None = float(jnp.min(xi_out))
+        hi: float | None = float(jnp.max(xi_out))
+    except traced_errors:
+        lo = hi = None
+    try:
+        upper: float | None = float(xi_max)
+    except traced_errors:  # xi_max is traced; bound checked at runtime via eqx.error_if
         upper = None
-    if lo < XI_0 or (upper is not None and hi > upper * (1.0 + 1e-12)):
+    if (lo is not None and lo < XI_0) or (
+        hi is not None and upper is not None and hi > upper * (1.0 + 1e-12)
+    ):
         raise ValueError(
             f"xi_out must lie within the integration range [{XI_0}, xi_max]; got "
             f"[{lo}, {hi}]"
@@ -144,8 +160,22 @@ def _output_points(xi_max, n_points, xi_out):
     # Repair round-off only. diffrax checks the bounds exactly, and the natural way to
     # build a refined mesh -- jnp.geomspace(a, xi_max, n) -- can land its endpoint an ULP
     # past xi_max (measured: 0.2 -> 0.20000000000000004). Genuine out-of-range input was
-    # already rejected above, so this clip can move a point by at most a rounding error.
-    return jnp.clip(xi_out, XI_0, xi_max)
+    # already rejected above (or below via eqx.error_if when traced under jit/grad).
+    if lo is None:
+        xi_out = eqx.error_if(
+            xi_out,
+            jnp.min(xi_out) < XI_0,
+            "xi_out must lie within the integration range [XI_0, xi_max]; "
+            "saving outside the solve range would silently extrapolate.",
+        )
+    if hi is None or upper is None:
+        xi_out = eqx.error_if(
+            xi_out,
+            jnp.max(xi_out) > xi_max_arr * (1.0 + 1e-12),
+            "xi_out must lie within the integration range [XI_0, xi_max]; "
+            "saving outside the solve range would silently extrapolate.",
+        )
+    return jnp.clip(xi_out, XI_0, xi_max_arr)
 
 
 def _solve(term, y0, xi_max, n_points, args, xi_out=None):
@@ -225,12 +255,14 @@ def solve_polytrope(
         (n,),
         xi_out=xi_out,
     )
+    positive = theta > 0.0
+    theta_safe = jnp.where(positive, theta, 1.0)
     return LaneEmdenSolution(
         xi=xi,
         y=theta,
         dy=dtheta,
         m=-(xi**2) * dtheta,
-        dm=xi**2 * jnp.maximum(theta, 0.0) ** n,
+        dm=xi**2 * jnp.where(positive, theta_safe**n, 0.0),
     )
 
 

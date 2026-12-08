@@ -37,9 +37,11 @@ def collect_contracts(*, source_revision: str = "unknown") -> ContractInventory:
             "params",
             "quantity",
             "quad",
+            "registry",
             "spatial",
             "spectra",
             "testing",
+            "winds",
         )
     )
 

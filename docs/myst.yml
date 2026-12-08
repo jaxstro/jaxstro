@@ -206,6 +206,7 @@ project:
           children:
             - file: 50-api/approximation-integration/interpolation.md
             - file: 50-api/approximation-integration/regular-grid.md
+            - file: 50-api/approximation-integration/hermite-grid.md
             - file: 50-api/approximation-integration/splines.md
             - file: 50-api/approximation-integration/quad.md
             - file: 50-api/approximation-integration/quad-tensor-cubature.md
@@ -216,6 +217,7 @@ project:
         - title: Linear structure
           children:
             - file: 50-api/linear-structure/linear-algebra.md
+            - file: 50-api/linear-structure/block-tridiagonal.md
             - file: 50-api/linear-structure/compensated.md
             - file: 50-api/linear-structure/operators.md
             - file: 50-api/linear-structure/special.md
@@ -279,10 +281,8 @@ project:
         - title: Development
           children:
             - file: 70-project/development/development.md
-            - title: Programs
-              children:
-                - file: 70-project/development/programs/programs.md
-                - file: 70-project/development/programs/unit-aware-scientific-computing.md
+            - file: 70-project/development/programs/programs.md
+            - file: 70-project/development/programs/unit-aware-scientific-computing.md
             - file: 70-project/development/future-capabilities-roadmap.md
             - file: 70-project/development/numerical-methods-roadmap.md
             - file: 70-project/development/sota-assessment.md

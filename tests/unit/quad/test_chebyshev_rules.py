@@ -5,7 +5,6 @@ import jax.numpy as jnp
 import pytest
 
 from jaxstro import quad
-from jaxstro.numerics import quadrature as legacy_quadrature
 from jaxstro.quad import ClenshawCurtisRule, FejerIIRule, FejerIRule
 from jaxstro.quad._chebyshev import chebyshev_rule_data
 
@@ -37,8 +36,8 @@ def test_fejer_rules_exclude_endpoints() -> None:
         assert jnp.all(jnp.abs(nodes) < 1.0)
 
 
-def test_clenshaw_curtis_legacy_helper_is_canonical_identity() -> None:
-    assert legacy_quadrature.clenshaw_curtis_nodes is quad.clenshaw_curtis_nodes
+def test_clenshaw_curtis_helper_is_owned_by_quad_chebyshev() -> None:
+    assert callable(quad.clenshaw_curtis_nodes)
     assert quad.clenshaw_curtis_nodes.__module__ == "jaxstro.quad._chebyshev"
 
 

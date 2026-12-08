@@ -44,9 +44,9 @@ Before substantial changes, inspect:
   adoption remains deferred pending downstream evidence.
 - `jaxstro.astrometry`, `jaxstro.coords`, `jaxstro.geometry` — coordinate and
   geometric transformations with explicit singular boundaries.
-- `jaxstro.numerics` — generic interpolation, integration, quadrature,
-  rootfinding, distributions, linear algebra, ODE, optimization, operator,
-  sampling, and special-function mechanics.
+- `jaxstro.numerics` — generic interpolation, rootfinding, distributions,
+  linear algebra, ODE, optimization, operator, sampling, and special-function
+  mechanics.
 - `jaxstro.quad` — canonical sampled-data integration, fixed and adaptive
   one-dimensional quadrature, finite-hyperrectangle tensor, cubature, sparse-grid,
   and randomized QMC methods, with typed domains, measures, and result evidence.
@@ -72,6 +72,8 @@ Before substantial changes, inspect:
   rendering, and the evidence index.
 - `jaxstro.testing` — gradient audits, numerical ratchets, reports, and
   source-backed provenance cards; not scientific acceptance policy.
+- `jaxstro.datastore` — canonical main-checkout data store path resolution (`store_path`, `checkout_or_store`) for shared untracked data across worktrees.
+- `jaxstro.registry` — typed source-equation records, independent symbolic checks, and documentation cutover auditing.
 - `jaxstro.jaxconfig` — explicit float64/highest-matmul configuration.
 
 ## Commands

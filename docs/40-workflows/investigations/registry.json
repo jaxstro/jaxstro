@@ -22,8 +22,8 @@
         "docs/10-foundations/models-and-computation/from-relations-to-differentiable-programs.md"
       ],
       "public_apis": [
-        "jaxstro.numerics.implicit_bracketed_root",
-        "jaxstro.numerics.safeguarded_bracketed_root"
+        "jaxstro.numerics.rootfinding.implicit_bracketed_root",
+        "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
       ],
       "title": "Root values and sensitivities",
       "validation_targets": [
@@ -50,9 +50,9 @@
         "docs/10-foundations/mathematical-objects/what-is-a-derivative.md"
       ],
       "public_apis": [
-        "jaxstro.numerics.powerlaw_cdf",
-        "jaxstro.numerics.powerlaw_logpdf",
-        "jaxstro.numerics.powerlaw_ppf"
+        "jaxstro.numerics.distributions.powerlaw_cdf",
+        "jaxstro.numerics.distributions.powerlaw_logpdf",
+        "jaxstro.numerics.distributions.powerlaw_ppf"
       ],
       "title": "Finite power-law removable limit",
       "validation_targets": [
@@ -79,7 +79,7 @@
       ],
       "public_apis": [
         "jaxstro.numerics.interpolation.interp1d",
-        "jaxstro.numerics.regular_grid_interp"
+        "jaxstro.numerics.regular_grid.regular_grid_interp"
       ],
       "title": "Interpolation boundary policies",
       "validation_targets": [

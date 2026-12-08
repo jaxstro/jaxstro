@@ -47,15 +47,17 @@ def _inventory(*callables: CallableContract) -> ContractInventory:
 
 
 def test_import_resolution_fails_closed() -> None:
-    assert callable(resolve_import_path("jaxstro.numerics.safeguarded_bracketed_root"))
+    assert callable(
+        resolve_import_path("jaxstro.numerics.rootfinding.safeguarded_bracketed_root")
+    )
     with pytest.raises(ValueError, match="cannot resolve"):
         resolve_import_path("jaxstro.numerics.not_a_symbol")
 
 
 def test_registry_rejects_duplicate_callable_ids() -> None:
     inventory = _inventory(
-        _callable("duplicate", "jaxstro.numerics.safeguarded_bracketed_root"),
-        _callable("duplicate", "jaxstro.numerics.newton_ppf"),
+        _callable("duplicate", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"),
+        _callable("duplicate", "jaxstro.numerics.rootfinding.newton_ppf"),
     )
     with pytest.raises(ValueError, match="duplicate contract id"):
         validate_inventory(inventory)
@@ -63,7 +65,7 @@ def test_registry_rejects_duplicate_callable_ids() -> None:
 
 def test_json_is_deterministic_and_portable() -> None:
     inventory = _inventory(
-        _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+        _callable("root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root")
     )
     validate_inventory(inventory)
     first = inventory_to_json(inventory)
@@ -73,7 +75,7 @@ def test_json_is_deterministic_and_portable() -> None:
 
 def test_registry_rejects_unknown_runtime_vocabulary() -> None:
     inventory = _inventory(
-        _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+        _callable("root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root")
     )
     object.__setattr__(inventory.modules[0], "maturity", "invented")
     with pytest.raises(ValueError, match="maturity"):
@@ -95,7 +97,9 @@ def test_registry_rejects_private_callable_target() -> None:
 
 
 def test_supported_transform_requires_evidence() -> None:
-    record = _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+    record = _callable(
+        "root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+    )
     object.__setattr__(
         record, "transforms", (TransformContract("jit", SupportLevel.SUPPORTED),)
     )
@@ -104,7 +108,9 @@ def test_supported_transform_requires_evidence() -> None:
 
 
 def test_repository_audit_rejects_missing_evidence_target(tmp_path: Path) -> None:
-    record = _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+    record = _callable(
+        "root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+    )
     from jaxstro.contracts import EvidenceKind, EvidenceReference
 
     object.__setattr__(
@@ -124,7 +130,9 @@ def test_repository_audit_rejects_missing_evidence_target(tmp_path: Path) -> Non
 
 
 def test_repository_audit_rejects_missing_indexed_artifact() -> None:
-    record = _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+    record = _callable(
+        "root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+    )
     from jaxstro.contracts import EvidenceKind, EvidenceReference
 
     object.__setattr__(
@@ -147,7 +155,9 @@ def test_repository_audit_rejects_missing_indexed_artifact() -> None:
 
 
 def test_repository_audit_rejects_wrong_indexed_evidence_class() -> None:
-    record = _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+    record = _callable(
+        "root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+    )
     from jaxstro.contracts import EvidenceKind, EvidenceReference
 
     object.__setattr__(
@@ -177,7 +187,9 @@ def test_repository_audit_rejects_wrong_indexed_evidence_class() -> None:
 
 
 def test_repository_audit_accepts_matching_indexed_artifact() -> None:
-    record = _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+    record = _callable(
+        "root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+    )
     from jaxstro.contracts import EvidenceKind, EvidenceReference
 
     object.__setattr__(
@@ -206,7 +218,9 @@ def test_repository_audit_accepts_matching_indexed_artifact() -> None:
 
 
 def test_registry_requires_complete_artifact_linkage() -> None:
-    record = _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+    record = _callable(
+        "root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+    )
     from jaxstro.contracts import EvidenceKind, EvidenceReference
 
     object.__setattr__(
@@ -227,7 +241,9 @@ def test_registry_requires_complete_artifact_linkage() -> None:
 
 
 def test_repository_audit_rejects_failed_artifact_gate() -> None:
-    record = _callable("root", "jaxstro.numerics.safeguarded_bracketed_root")
+    record = _callable(
+        "root", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+    )
     from jaxstro.contracts import EvidenceKind, EvidenceReference
 
     object.__setattr__(

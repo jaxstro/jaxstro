@@ -240,7 +240,7 @@
       ],
       [
         "git_revision",
-        "a3f0d4bd563555e67a3ec0ca8e1ed0e8be671f60"
+        "99b0739f374e72e5c027feda8553c5243a72f617"
       ],
       [
         "jax_backend",
@@ -252,11 +252,11 @@
       ],
       [
         "measured_at_utc",
-        "2026-07-13T03:01:34.508984+00:00"
+        "2026-12-08T00:24:36.575554+00:00"
       ],
       [
         "platform",
-        "macOS-26.1-arm64-arm-64bit-Mach-O"
+        "macOS-26.6.2-arm64-arm-64bit-Mach-O"
       ],
       [
         "python_version",
@@ -419,11 +419,11 @@
     },
     "environment": {
       "device": "cpu:0",
-      "git_revision": "a3f0d4bd563555e67a3ec0ca8e1ed0e8be671f60",
+      "git_revision": "99b0739f374e72e5c027feda8553c5243a72f617",
       "jax_backend": "cpu",
       "jax_version": "0.10.1",
-      "measured_at_utc": "2026-07-13T03:01:34.508984+00:00",
-      "platform": "macOS-26.1-arm64-arm-64bit-Mach-O",
+      "measured_at_utc": "2026-12-08T00:24:36.575554+00:00",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
       "python_version": "3.13.7",
       "working_tree_dirty": true
     },
@@ -676,5 +676,5 @@
   "package_version": "0.1.0",
   "precision": "float64",
   "schema_version": "1",
-  "source_revision": "a3f0d4bd563555e67a3ec0ca8e1ed0e8be671f60"
+  "source_revision": "99b0739f374e72e5c027feda8553c5243a72f617"
 }

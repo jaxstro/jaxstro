@@ -77,7 +77,7 @@ def _value_root_contract(name: str, purpose: str) -> CallableContract:
     )
     return CallableContract(
         id=f"numerics.{name}",
-        import_path=f"jaxstro.numerics.{name}",
+        import_path=f"jaxstro.numerics.rootfinding.{name}",
         purpose=purpose,
         domain="Finite scalar endpoints enclosing an exact root or a typed missing-bracket result.",
         outputs="Fixed-shape value-first bracket evidence and terminal status.",
@@ -145,7 +145,7 @@ ROOT_CALLABLES: tuple[CallableContract, ...] = (
     ),
     CallableContract(
         id="numerics.implicit_bracketed_root",
-        import_path="jaxstro.numerics.implicit_bracketed_root",
+        import_path="jaxstro.numerics.rootfinding.implicit_bracketed_root",
         purpose="Fail-closed implicit-function derivative for a certified scalar root.",
         domain="Caller asserts a unique root and smooth branch; numerical certificate gates must pass.",
         outputs="ImplicitRootResult with primal evidence and derivative certificate.",
@@ -183,7 +183,7 @@ def _primitive(name: str, purpose: str) -> CallableContract:
     )
     return CallableContract(
         id=f"numerics.{name}",
-        import_path=f"jaxstro.numerics.{name}",
+        import_path=f"jaxstro.numerics.rootfinding.{name}",
         purpose=purpose,
         domain="Finite scalar bracket evidence.",
         outputs="Fixed-shape bracket state or proposal.",
@@ -228,7 +228,7 @@ _kepler_fixed_route = (
 KEPLER_CALLABLES: tuple[CallableContract, ...] = (
     CallableContract(
         id="numerics.universal_kepler_step",
-        import_path="jaxstro.numerics.universal_kepler_step",
+        import_path="jaxstro.numerics.kepler.universal_kepler_step",
         purpose="Propagate a relative Cartesian two-body state across any Newtonian conic.",
         domain="Finite relative Cartesian vectors, positive mu, signed finite dt, and mutually consistent caller-owned units.",
         outputs="UniversalKeplerResult with Cartesian state, residual, iteration count, and exhaustive status.",
@@ -324,6 +324,7 @@ EXEMPLAR_CALLABLES = tuple(
         "Finite ordered support with positive bounds; smooth through alpha = -1.",
         "tests/validation/test_grad_checks.py",
         boundaries=(boundary,),
+        public_path=f"jaxstro.numerics.distributions.{name}",
     )
     for name, purpose, boundary in (
         (
@@ -381,6 +382,7 @@ EXEMPLAR_CALLABLES = tuple(
         "Strictly increasing grid axes and explicit boundary policy.",
         "tests/validation/test_grad_checks.py",
         boundaries=_grid_boundaries,
+        public_path="jaxstro.numerics.regular_grid.regular_grid_interp",
         limitations=(
             "Coordinate derivatives are claimed only inside branch-stable cells.",
         ),

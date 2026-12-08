@@ -14,15 +14,6 @@ This module provides:
 The current implementation uses 10 bits per dimension (max 1024 bins per axis),
 yielding 30-bit Morton codes stored as int32.
 
-TODO(jaxstro): Document recommended use patterns:
-    - Reorder particle arrays in Morton order to improve cache locality.
-    - Use Morton bins as a basis for domain decomposition in MPI/GPU tiling.
-    - Combine with Hilbert curves for better locality in some applications.
-
-TODO: Consider adding 64-bit Morton variants and configurable bit-depth
-for very large grids (e.g. 2048+ bins per dimension). For now we cap
-at 10 bits (1024 bins) for portability and simplicity.
-
 References:
     Morton, G. M. (1966). "A computer oriented geodetic data base and a new
         technique in file sequencing." IBM Technical Report.

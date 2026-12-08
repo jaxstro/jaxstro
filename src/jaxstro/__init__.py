@@ -5,10 +5,12 @@ This package provides shared physical constants, unit systems, and
 differentiable numerical methods used across the jaxstro ecosystem
 (gravax, stellax, startrax, progenax, fluxax, hydrax, and others).
 
-The design intent is:
-- centralize physical constants and unit definitions,
-- keep runtime dependencies minimal,
-- avoid any domain-specific simulation logic here.
+Jaxstro owns:
+- physical constants, unit systems, and dimensional Quantity containers,
+- differentiable numerical solvers, quadrature, and spatial indexing,
+- shared astrophysical data adapters and utilities (atmospheres, spectra,
+  optics, and stellar winds),
+- equation-registry, contract, evidence, and datastore infrastructure.
 """
 
 from importlib import import_module

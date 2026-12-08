@@ -16,7 +16,7 @@ import jax
 import jax.numpy as jnp
 from jaxtyping import Array, Float
 
-from .integration import cumulative_trapz
+from jaxstro.quad.sampled import cumulative_trapezoid
 
 __all__ = ["inverse_cdf_draw", "stratified_uniform"]
 
@@ -34,22 +34,21 @@ def inverse_cdf_draw(
     1. Build the cumulative distribution of ``weight`` over ``grid`` with the
        trapezoid rule, assuming **uniform** spacing inferred from the first cell
        (``dx = grid[1] - grid[0]``). This reuses
-       :func:`jaxstro.numerics.integration.cumulative_trapz` (dx-outside ordering)
+       :func:`jaxstro.quad.sampled.cumulative_trapezoid` (dx-outside ordering)
        so the CDF is the ecosystem's single source of truth.
-    2. Normalize by the total, ``cdf / (cdf[-1] + reg)``. The ``+reg`` guard
-       (default ``reg = 1e-30``) keeps the normalization finite at **zero total
-       weight**: instead of ``0/0 -> NaN`` it yields an all-zero CDF, and the
-       interpolation below clamps the draw to ``grid[-1]`` (finite). Callers MUST
-       therefore keep their own bound guard (e.g. ``where(W > 1e-6, u, 0.0)``)
-       when the total weight may vanish.
+    2. Normalize by the total mass ``total = cdf[-1]`` using a scale-invariant
+       zero-total guard (``jnp.where(total > 0, cdf / safe_total, 0.0)``): any
+       positive total weight normalizes cleanly regardless of physical scale
+       (including CGS densities ~1e-35), while zero total weight yields an
+       all-zero CDF and clamps the draw to ``grid[-1]`` instead of ``0/0 -> NaN``.
+       Callers MUST still enforce positivity when zero total weight is invalid.
     3. Invert the CDF at ``unif`` with :func:`jnp.interp` (the quantile / PPF).
 
     Differentiability
     -----------------
     Fully differentiable w.r.t. both ``weight`` and ``unif``; no data-dependent
-    shapes. The ``+reg`` guard is negligible (``1e-30``) at any normal nonzero
-    total weight, so it does not perturb gradients there. Returns a scalar draw;
-    use :func:`jax.vmap` to draw many independent samples.
+    shapes. Returns a scalar draw; use :func:`jax.vmap` to draw many independent
+    samples.
 
     Parameters
     ----------
@@ -61,18 +60,22 @@ def inverse_cdf_draw(
     unif
         Scalar uniform deviate in ``[0, 1]`` to invert.
     reg
-        Small additive guard on the normalization denominator (default
-        ``1e-30``) keeping it finite at zero total weight.
+        Retained in the signature for backwards compatibility (unused; replaced
+        by the scale-invariant zero-total guard).
 
     Returns
     -------
     Float[Array, ""]
         Scalar draw in ``[grid[0], grid[-1]]``.
     """
+    del reg
     dx = grid[1] - grid[0]
-    cdf = cumulative_trapz(weight, dx=dx)
-    cdf = cdf / (cdf[-1] + reg)
-    return jnp.interp(unif, cdf, grid)
+    cdf = cumulative_trapezoid(weight, dx=dx)
+    total = cdf[-1]
+    positive = total > 0.0
+    safe_total = jnp.where(positive, total, 1.0)
+    cdf_norm = jnp.where(positive, cdf / safe_total, 0.0)
+    return jnp.interp(unif, cdf_norm, grid)
 
 
 @partial(jax.jit, static_argnames=("n",))

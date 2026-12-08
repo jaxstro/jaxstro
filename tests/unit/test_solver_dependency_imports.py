@@ -32,18 +32,18 @@ def test_light_modules_load_no_solver_dependency(module: str) -> None:
     assert _loaded_after_import(module) == []
 
 
-def test_lane_emden_names_stay_public_through_numerics() -> None:
+def test_lane_emden_module_stays_lazy_on_numerics() -> None:
     from jaxstro import numerics
     from jaxstro.numerics import lane_emden
 
-    assert numerics.solve_isothermal is lane_emden.solve_isothermal
     assert numerics.lane_emden is lane_emden
-    assert "solve_polytrope" in numerics.__all__
+    assert "lane_emden" in numerics.__all__
+    assert not hasattr(numerics, "solve_isothermal")
+    assert "solve_polytrope" not in numerics.__all__
 
 
 def test_quad_does_not_import_numerics() -> None:
-    """The dependency runs numerics -> quad only (numerics.quadrature and
-    numerics.integration re-export quad); quad importing numerics made a cycle."""
+    """jaxstro.quad stays independent of jaxstro.numerics."""
     program = "import sys, jaxstro.quad\nprint('jaxstro.numerics' in sys.modules)"
     completed = subprocess.run(
         [sys.executable, "-c", program], capture_output=True, text=True, check=True

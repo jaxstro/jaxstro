@@ -148,11 +148,11 @@ def stable_expm1(x: Float[Array, "..."]) -> Float[Array, "..."]:
 
 
 def _floating_dtype(*values) -> jnp.dtype:
-    """Preserve floating inputs while promoting integer inputs to float32."""
+    """Preserve floating inputs while promoting integer inputs to JAX's default float dtype."""
     dtype = jnp.result_type(*values)
     if jnp.issubdtype(dtype, jnp.inexact):
         return dtype
-    return jnp.dtype(jnp.float32)
+    return jnp.asarray(0.0).dtype
 
 
 def _representable_floor(*values, requested_floor: float) -> Array:

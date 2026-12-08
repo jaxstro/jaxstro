@@ -5,8 +5,8 @@ title: Legacy fixed-quadrature import path
 # Legacy fixed-quadrature import path
 
 ```{important}
-`jaxstro.quad` is the canonical owner. `jaxstro.numerics.quadrature` is a
-temporary compatibility path retained while sibling packages migrate.
+`jaxstro.quad` is the canonical owner. `jaxstro.numerics.quadrature` has been
+removed; update imports using the mapping below.
 ```
 
 | Legacy name | Canonical name |
@@ -18,5 +18,4 @@ temporary compatibility path retained while sibling packages migrate.
 | `jaxstro.numerics.quadrature.hermite_e_basis` | `jaxstro.quad.hermite_e_basis` |
 | `jaxstro.numerics.quadrature.hermite_coefficients` | `jaxstro.quad.hermite_coefficients` |
 
-The old names are the same callable objects and emit no deprecation warning.
 Use the [Jaxstro quadrature foundation](./quad.md) for the current API.

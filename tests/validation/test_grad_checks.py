@@ -32,13 +32,12 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from jaxstro import geometry
+from jaxstro import geometry, quad
 from jaxstro.numerics import (
     autodiff,
     compensated,
     distributions,
     grids,
-    integration,
     interpolation,
     linear_algebra,
     meshes,
@@ -576,42 +575,42 @@ class TestSplineGradChecks:
 class TestIntegrationGradChecks:
     def test_trapz_no_x(self):
         y0 = jnp.array([0.0, 1.0, 0.5, 2.0, 1.5])
-        assert_grad_matches(lambda y: integration.trapz(y), y0)
+        assert_grad_matches(lambda y: quad.trapezoid(y), y0)
 
     def test_trapz_with_x_wrt_y(self):
         x = jnp.array([0.0, 0.3, 0.7, 1.0, 1.6])
         y0 = jnp.array([1.0, 0.5, 2.0, 1.5, 0.2])
-        assert_grad_matches(lambda y: integration.trapz(y, x), y0)
+        assert_grad_matches(lambda y: quad.trapezoid(y, x), y0)
 
     def test_trapz_with_x_wrt_x(self):
         x0 = jnp.array([0.0, 0.3, 0.7, 1.0, 1.6])
         y = jnp.array([1.0, 0.5, 2.0, 1.5, 0.2])
-        assert_grad_matches(lambda xv: integration.trapz(y, xv), x0)
+        assert_grad_matches(lambda xv: quad.trapezoid(y, xv), x0)
 
     def test_cumulative_trapz_dx_path(self):
         y0 = jnp.array([0.0, 1.0, 0.5, 2.0, 1.5])
         assert_grad_matches(
-            lambda y: jnp.sum(integration.cumulative_trapz(y, dx=0.3)), y0
+            lambda y: jnp.sum(quad.cumulative_trapezoid(y, dx=0.3)), y0
         )
 
     def test_cumulative_trapz_x_path(self):
         x = jnp.array([0.0, 0.3, 0.7, 1.0, 1.6])
         y0 = jnp.array([1.0, 0.5, 2.0, 1.5, 0.2])
-        assert_grad_matches(lambda y: jnp.sum(integration.cumulative_trapz(y, x)), y0)
+        assert_grad_matches(lambda y: jnp.sum(quad.cumulative_trapezoid(y, x)), y0)
 
     def test_simpson_no_x(self):
         y0 = jnp.array([0.0, 1.0, 0.5, 2.0, 1.5])  # odd count
-        assert_grad_matches(lambda y: integration.simpson(y), y0)
+        assert_grad_matches(lambda y: quad.simpson(y), y0)
 
     def test_simpson_with_x(self):
         x = jnp.linspace(0.0, 1.0, 5)  # uniform, odd
         y0 = jnp.array([0.2, 1.0, 0.5, 2.0, 1.5])
-        assert_grad_matches(lambda y: integration.simpson(y, x), y0)
+        assert_grad_matches(lambda y: quad.simpson(y, x), y0)
 
     def test_cumulative_simpson(self):
         x = jnp.linspace(0.0, 1.0, 7)
         y0 = jnp.sin(x)
-        assert_grad_matches(lambda y: jnp.sum(integration.cumulative_simpson(y, x)), y0)
+        assert_grad_matches(lambda y: jnp.sum(quad.cumulative_simpson(y, x)), y0)
 
 
 # =============================================================================
@@ -763,7 +762,7 @@ class TestLinearAlgebraGradChecks:
 class TestJacrevSweep:
     def test_cumulative_trapz_jacrev(self):
         y = jnp.array([0.0, 1.0, 0.5, 2.0, 1.5])
-        jac = jax.jacrev(lambda v: integration.cumulative_trapz(v, dx=0.3))(y)
+        jac = jax.jacrev(lambda v: quad.cumulative_trapezoid(v, dx=0.3))(y)
         assert jac.shape == (y.shape[0], y.shape[0])
         assert jnp.all(jnp.isfinite(jac))
 

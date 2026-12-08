@@ -526,20 +526,16 @@ The reported estimator is not an exact error certificate. Related rules can
 miss the same unresolved narrow feature even when the returned status is
 `CONVERGED`.
 
-### Compatibility boundary
+### Retired legacy paths
 
-`jaxstro.numerics.integration` and `jaxstro.numerics.quadrature` are temporary compatibility
-paths. Their existing public names remain exact aliases and emit
-no deprecation warning.
+`jaxstro.numerics.integration` and `jaxstro.numerics.quadrature` have been removed.
+All sampled-integration and fixed-quadrature helpers live in `jaxstro.quad`.
 
 ## Migrating to `jaxstro.quad`
 
-The canonical owner is available now, but compatibility paths remain while
-sibling packages are audited one repository at a time. Switching imports does
-not change behavior: each row resolves to the same implementation or preserves
-the explicitly documented legacy alias.
+Replace imports from the removed compatibility modules using the mapping below:
 
-| Compatibility import | Canonical owner |
+| Removed import | Canonical owner |
 | --- | --- |
 | `jaxstro.numerics.integration.trapezoid` | `jaxstro.quad.trapezoid` |
 | `jaxstro.numerics.integration.trapz` | `jaxstro.quad.trapezoid` |
@@ -553,7 +549,3 @@ the explicitly documented legacy alias.
 | `jaxstro.numerics.quadrature.clenshaw_curtis_nodes` | `jaxstro.quad.clenshaw_curtis_nodes` |
 | `jaxstro.numerics.quadrature.hermite_e_basis` | `jaxstro.quad.hermite_e_basis` |
 | `jaxstro.numerics.quadrature.hermite_coefficients` | `jaxstro.quad.hermite_coefficients` |
-
-No compatibility path will be removed until downstream audits and migrations
-are complete. The current aliases emit no deprecation warning, and this Phase
-A closeout does not modify any sibling package.

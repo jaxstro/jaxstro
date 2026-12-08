@@ -143,8 +143,8 @@ def _record_cache_reads() -> None:
             record_read(self.path / f"{key}{suffix}")
         return value
 
-    get._jaxstro_records_reads = True
-    cls.get = get
+    setattr(get, "_jaxstro_records_reads", True)
+    setattr(cls, "get", get)
 
 
 def ensure_jax_compilation_cache(base_dir: str | None = None) -> str:

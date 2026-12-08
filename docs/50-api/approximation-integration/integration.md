@@ -5,8 +5,8 @@ title: Legacy sampled-integration import path
 # Legacy sampled-integration import path
 
 ```{important}
-`jaxstro.quad` is the canonical owner. `jaxstro.numerics.integration` is a
-temporary compatibility path retained while sibling packages migrate.
+`jaxstro.quad` is the canonical owner. `jaxstro.numerics.integration` has been
+removed; update imports using the mapping below.
 ```
 
 | Legacy name | Canonical name |
@@ -16,5 +16,4 @@ temporary compatibility path retained while sibling packages migrate.
 | `jaxstro.numerics.integration.simpson` | `jaxstro.quad.simpson` |
 | `jaxstro.numerics.integration.cumulative_simpson` | `jaxstro.quad.cumulative_simpson` |
 
-The old names are the same callable objects and emit no deprecation warning.
 Use the [Jaxstro quadrature foundation](./quad.md) for the current API.

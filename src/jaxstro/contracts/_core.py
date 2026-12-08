@@ -66,6 +66,14 @@ CORE_CONTRACTS = (
         "Positions in pc, velocities in km/s, angles in degrees, proper motions in mas/yr, and parallax in mas where documented.",
     ),
     module_contract(
+        "datastore",
+        "Repository-main-checkout untracked data path resolution across git worktrees.",
+        "Dataset downloading, format parsing, or scientific versioning.",
+        "Resolving untracked table, cache, and run paths to one shared store without copies or symlinks.",
+        "Filesystem paths only; no physical dimensions.",
+        boundary=ExecutionBoundary.TOOLING,
+    ),
+    module_contract(
         "geometry",
         "Generic geometric transformations.",
         "Domain geometry policy.",

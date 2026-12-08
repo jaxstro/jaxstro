@@ -3,15 +3,13 @@
 import jax.numpy as jnp
 
 from jaxstro import quad
-from jaxstro.numerics import integration
 
 
-def test_sampled_ownership_is_inverted() -> None:
+def test_sampled_ownership_is_in_quad_sampled() -> None:
     assert quad.trapezoid.__module__ == "jaxstro.quad.sampled"
-    assert integration.trapz is quad.trapezoid
-    assert integration.cumulative_trapz is quad.cumulative_trapezoid
-    assert integration.simpson is quad.simpson
-    assert integration.cumulative_simpson is quad.cumulative_simpson
+    assert quad.cumulative_trapezoid.__module__ == "jaxstro.quad.sampled"
+    assert quad.simpson.__module__ == "jaxstro.quad.sampled"
+    assert quad.cumulative_simpson.__module__ == "jaxstro.quad.sampled"
 
 
 def test_trapezoid_uniform_dx() -> None:

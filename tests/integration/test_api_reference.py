@@ -44,8 +44,7 @@ def test_api_landing_states_current_ownership_and_migration_boundary() -> None:
     assert "## Method owners" in text
     assert "## Representation and data owners" in text
     assert "## Research infrastructure owners" in text
-    assert "are legacy inventory" in text
-    assert "This reference does not change runtime exports" in text
+    assert "canonical documentation path" in text
     assert "Only current importable surfaces appear here" in text
 
 
@@ -139,7 +138,8 @@ def test_safeguarded_rootfinding_surface_is_documented_from_its_owner() -> None:
     for symbol in symbols:
         assert getattr(rootfinding, symbol) is not None
         assert (
-            f"jaxstro.numerics.{symbol}" in contract_text or f"`{symbol}" in owner_text
+            f"jaxstro.numerics.rootfinding.{symbol}" in contract_text
+            or f"`{symbol}" in owner_text
         )
 
     assert "value-first" in owner_text
@@ -162,7 +162,7 @@ def test_universal_kepler_surface_is_documented_and_contracted_by_owner() -> Non
         assert getattr(kepler, symbol) is not None
         assert f"`{symbol}" in text
 
-    contract = get_callable_contract("jaxstro.numerics.universal_kepler_step")
+    contract = get_callable_contract("jaxstro.numerics.kepler.universal_kepler_step")
     transforms = {item.transform: item for item in contract.transforms}
     assert contract.ad_semantics is ADSemantics.SMOOTH_PATHWISE
     assert transforms["jit"].support is SupportLevel.SUPPORTED

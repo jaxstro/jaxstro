@@ -79,9 +79,10 @@ when $R>0$, then draws the remaining $R$ indices from $q$.
 
 `inverse_cdf_draw(weight, grid, unif, reg=1e-30)` integrates with the repository's
 uniform-grid cumulative trapezoid using `grid[1] - grid[0]`, divides by
-`cdf[-1] + reg`, and calls `jnp.interp`. A zero total produces an all-zero CDF
-and a finite endpoint fallback rather than `NaN`; that fallback is not a draw
-from a normalized law.
+`cdf[-1]` using a scale-invariant `total > 0` guard (`reg` is retained for
+signature compatibility), and calls `jnp.interp`. A zero total produces an
+all-zero CDF and a finite endpoint fallback rather than `NaN`; that fallback is
+not a draw from a normalized law.
 
 `stratified_uniform(key, n, minval=0, maxval=1)` returns shape `(n,)` in stratum
 order. `n` is static. It does not permute the result.

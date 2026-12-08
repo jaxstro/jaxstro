@@ -13,9 +13,9 @@ import jax
 import jax.numpy as jnp
 import pytest
 
+from jaxstro import quad
 from jaxstro.numerics import (
     compensated,
-    integration,
     interpolation,
     rootfinding,
     stats,
@@ -104,6 +104,11 @@ assert bool(jnp.isfinite(jax.grad(lambda d: safe_div(x, d))(zero)))
             text=True,
         )
         assert result.returncode == 0, result.stderr
+
+    def test_integer_inputs_respect_x64(self):
+        """Catches hardcoded float32 promotion for integer inputs when x64 is enabled."""
+        out = stats.safe_exp(jnp.array([0, 1]))
+        assert out.dtype == jnp.asarray(0.0).dtype
 
 
 class TestSafeDiv:
@@ -253,7 +258,7 @@ class TestCumulativeSimpson:
         x = jnp.linspace(0.0, 4.0, 9)
         y = x**3
 
-        result = integration.cumulative_simpson(y, x)
+        result = quad.cumulative_simpson(y, x)
 
         expected = x[::2] ** 4 / 4.0
         assert result.shape == expected.shape
@@ -263,7 +268,7 @@ class TestCumulativeSimpson:
         x = jnp.linspace(0.0, 4.0, 9)
         y = jnp.stack([x**2, 2.0 * x**2], axis=0)
 
-        result = integration.cumulative_simpson(y, dx=0.5, axis=-1)
+        result = quad.cumulative_simpson(y, dx=0.5, axis=-1)
 
         expected = jnp.stack([x[::2] ** 3 / 3.0, 2.0 * x[::2] ** 3 / 3.0], axis=0)
         assert result.shape == (2, 5)
@@ -271,7 +276,7 @@ class TestCumulativeSimpson:
 
     def test_cumulative_simpson_rejects_even_sample_count(self):
         with pytest.raises(ValueError, match="odd number"):
-            integration.cumulative_simpson(jnp.ones(4))
+            quad.cumulative_simpson(jnp.ones(4))
 
 
 class TestBisect:
@@ -378,6 +383,16 @@ class TestBracketExpand:
             rootfinding.bracket_expand(lambda x: x, 0.0, step=0.0)
         with pytest.raises(ValueError, match="growth"):
             rootfinding.bracket_expand(lambda x: x, 0.0, growth=1.0)
+
+    def test_integer_inputs_respect_x64(self):
+        """Catches hardcoded float32 promotion in bracket_expand when x64 is enabled."""
+        lo, hi, found = rootfinding.bracket_expand(
+            lambda x: x - 2.5, x0=0, step=1, growth=2
+        )
+        expected_dtype = jnp.asarray(0.0).dtype
+        assert bool(found)
+        assert lo.dtype == expected_dtype
+        assert hi.dtype == expected_dtype
 
 
 class TestSafeguardedBracketPrimitives:
@@ -1053,14 +1068,14 @@ class TestTrapz:
         """Integral of constant should be constant * length."""
         y = jnp.ones(5)
         x = jnp.linspace(0.0, 1.0, 5)
-        result = integration.trapz(y, x)
+        result = quad.trapezoid(y, x)
         assert jnp.allclose(result, 1.0)
 
     def test_linear(self):
         """Integral of x from 0 to 1 should be 0.5."""
         x = jnp.linspace(0.0, 1.0, 101)
         y = x
-        result = integration.trapz(y, x)
+        result = quad.trapezoid(y, x)
         assert jnp.allclose(result, 0.5, atol=1e-4)
 
 
@@ -1071,15 +1086,15 @@ class TestCumulativeTrapz:
         """Cumulative integral should start at 0."""
         y = jnp.ones(5)
         x = jnp.linspace(0.0, 1.0, 5)
-        result = integration.cumulative_trapz(y, x)
+        result = quad.cumulative_trapezoid(y, x)
         assert result[0] == 0.0
 
     def test_ends_at_total(self):
         """Cumulative integral should end at total integral."""
         y = jnp.ones(5)
         x = jnp.linspace(0.0, 1.0, 5)
-        cumulative = integration.cumulative_trapz(y, x)
-        total = integration.trapz(y, x)
+        cumulative = quad.cumulative_trapezoid(y, x)
+        total = quad.trapezoid(y, x)
         assert jnp.allclose(cumulative[-1], total)
 
 
@@ -1160,38 +1175,38 @@ class TestSimpson:
         # ∫_0^π sin(x) dx = 2.
         x = jnp.linspace(0.0, jnp.pi, 101)
         y = jnp.sin(x)
-        result = integration.simpson(y, x)
+        result = quad.simpson(y, x)
         assert jnp.allclose(result, 2.0, atol=1e-6)
 
     def test_polynomial_exact(self):
         # Simpson is exact for cubics: ∫_0^2 x^3 dx = 4.
         x = jnp.linspace(0.0, 2.0, 5)
         y = x**3
-        result = integration.simpson(y, x)
+        result = quad.simpson(y, x)
         assert jnp.allclose(result, 4.0, atol=1e-10)
 
     def test_default_dx(self):
         # Without x, dx defaults to 1; ∫ over indices 0..2 of [1,1,1] = 2.
         y = jnp.ones(3)
-        result = integration.simpson(y)
+        result = quad.simpson(y)
         assert jnp.allclose(result, 2.0)
 
     def test_even_points_raises(self):
         with pytest.raises(ValueError, match="odd number"):
-            integration.simpson(jnp.ones(4))
+            quad.simpson(jnp.ones(4))
 
     def test_too_few_points_raises(self):
         with pytest.raises(ValueError, match="odd number"):
-            integration.simpson(jnp.ones(1))
+            quad.simpson(jnp.ones(1))
 
     def test_nonuniform_spacing_is_exact_for_quadratics(self):
         x = jnp.array([0.0, 1.0, 3.0])  # spacings 1.0 and 2.0 differ
-        assert jnp.allclose(integration.simpson(x**2, x), 9.0, rtol=1e-13)
+        assert jnp.allclose(quad.simpson(x**2, x), 9.0, rtol=1e-13)
 
     def test_uniform_spacing_ok(self):
         x = jnp.array([0.0, 1.0, 2.0])  # uniform
         y = x**2
-        result = integration.simpson(y, x)
+        result = quad.simpson(y, x)
         # ∫_0^2 x^2 dx = 8/3.
         assert jnp.allclose(result, 8.0 / 3.0)
 
@@ -1200,7 +1215,7 @@ class TestSimpson:
         # numerics must still work for a uniform grid.
         x = jnp.linspace(0.0, jnp.pi, 101)
         y = jnp.sin(x)
-        result = jax.jit(lambda x, y: integration.simpson(y, x))(x, y)
+        result = jax.jit(lambda x, y: quad.simpson(y, x))(x, y)
         assert jnp.allclose(result, 2.0, atol=1e-6)
 
 

@@ -12,8 +12,9 @@ Covers:
 import jax
 import jax.numpy as jnp
 
-from jaxstro.numerics import inverse_cdf_draw, sampling
-from jaxstro.numerics.integration import cumulative_trapz
+from jaxstro.numerics import sampling
+from jaxstro.numerics.sampling import inverse_cdf_draw
+from jaxstro.quad.sampled import cumulative_trapezoid
 
 
 def _progenax_inverse_cdf_draw(weight, grid, unif, reg=1e-30):
@@ -24,7 +25,7 @@ def _progenax_inverse_cdf_draw(weight, grid, unif, reg=1e-30):
     compares against the exact origin without importing progenax.
     """
     dx = grid[1] - grid[0]
-    cdf = cumulative_trapz(weight, dx=dx)
+    cdf = cumulative_trapezoid(weight, dx=dx)
     cdf = cdf / (cdf[-1] + reg)
     return jnp.interp(unif, cdf, grid)
 
@@ -129,12 +130,27 @@ class TestGradients:
             assert rel <= 1e-5, f"component {i}: AD={ad[i]} FD={fd} rel={rel}"
 
     def test_reg_guard_does_not_poison_normal_gradients(self):
-        """At nonzero total weight the +reg guard is negligible (1e-30)."""
+        """At nonzero total weight the zero-total guard is inactive."""
         w0 = WEIGHTS["linear_ramp"] + 0.5  # strictly positive, large total
         u0 = jnp.asarray(0.6)
         ad = jax.grad(lambda w: inverse_cdf_draw(w, GRID, u0))(w0)
         assert jnp.all(jnp.isfinite(ad))
         assert jnp.any(jnp.abs(ad) > 0)
+
+    def test_cgs_scale_weight_preserves_cdf_and_grad(self):
+        """Catches scale-dependent +reg collapse on small positive (e.g. CGS ~1e-35) weights."""
+        w_unit = jnp.ones_like(GRID)
+        w_cgs = 1e-35 * jnp.ones_like(GRID)
+        u0 = jnp.asarray(0.25)
+        draw_unit = inverse_cdf_draw(w_unit, GRID, u0)
+        draw_cgs = inverse_cdf_draw(w_cgs, GRID, u0)
+        assert jnp.allclose(draw_cgs, draw_unit, rtol=1e-12, atol=1e-12)
+
+        w_ramp = 1e-35 * (GRID + 0.5)
+        grad_unit = jax.grad(lambda w: inverse_cdf_draw(w, GRID, u0))(GRID + 0.5)
+        grad_cgs = jax.grad(lambda w: inverse_cdf_draw(w, GRID, u0))(w_ramp)
+        assert jnp.all(jnp.isfinite(grad_cgs))
+        assert jnp.allclose(grad_cgs * 1e-35, grad_unit, rtol=1e-12, atol=1e-12)
 
 
 class TestStratifiedUniform:

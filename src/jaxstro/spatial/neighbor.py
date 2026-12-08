@@ -21,18 +21,8 @@ NOTE: This module was originally developed to support neighbor-list
 construction in a direct N-body integrator. The algorithms are now refactored
 to be backend-agnostic and live in `jaxstro.spatial`. Downstream projects
 (e.g., N-body codes, IC builders) should import from `jaxstro.spatial.*`.
-
-TODO: Use r_search and dx to cull candidates outside a physical/softening
-radius, especially for applications where the interaction radius is known.
-
-TODO: Add optional periodic boundary conditions when computing distances,
-for use in cosmological boxes. Currently assumes simple Euclidean distances.
-
-TODO(jaxstro): Add a higher-level `approx_knn` function that returns both
-candidate indices and distances, and a small layer on top to support:
-    - fixed-k neighbors (kNN)
-    - neighbors within a given radius
-to be consumed by N-body integrators, IC builders, and analysis code.
+Candidates are gathered over Euclidean stencil offsets without periodic wrapping;
+downstream callers apply exact radius culling and any periodic boundary rules.
 
 Provenance:
     The general idea of grid-/cell-based neighbour search and of maintaining a

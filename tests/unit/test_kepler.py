@@ -5,19 +5,17 @@ jax.config.update("jax_enable_x64", True)
 import jax.numpy as jnp  # noqa: E402
 import pytest  # noqa: E402
 
-from jaxstro.numerics import (  # noqa: E402
+from jaxstro.numerics.kepler import (  # noqa: E402
     KEPLER_STATUS_CONVERGED,
     KEPLER_STATUS_INVALID_INPUT,
     KEPLER_STATUS_MAX_STEPS,
     KEPLER_STATUS_NONFINITE_ITERATION,
     KEPLER_STATUS_SINGULAR_RADIUS,
     UniversalKeplerResult,
-    universal_kepler_step,
-)
-from jaxstro.numerics.kepler import (  # noqa: E402
     _stumpff_pair,
     _stumpff_series,
     _terminal_status,
+    universal_kepler_step,
 )
 
 

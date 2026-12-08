@@ -12,7 +12,12 @@ from jaxstro.optics.dust_mixture import (
     size_distribution_term_counts,
     species_cross_sections,
 )
-from jaxstro.optics.mie import MieEfficiencies, mie_efficiencies, mie_term_counts, n_stop
+from jaxstro.optics.mie import (
+    MieEfficiencies,
+    mie_efficiencies,
+    mie_term_counts,
+    n_stop,
+)
 
 __all__ = [
     "MieEfficiencies",

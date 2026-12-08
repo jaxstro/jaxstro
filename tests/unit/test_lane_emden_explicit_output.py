@@ -76,3 +76,15 @@ def test_rejects_points_outside_the_integration_range():
     """Silent extrapolation would be a correctness trap; fail loudly instead."""
     with pytest.raises(ValueError, match="xi_out"):
         solve_isothermal(xi_max=6.0, xi_out=jnp.linspace(XI_0, 9.0, 20))
+
+
+def test_rejects_points_outside_traced_xi_max():
+    """Catches silent clamping of out-of-range xi_out when xi_max is traced under jit."""
+    import equinox as eqx
+
+    xi_out = jnp.linspace(XI_0, 9.0, 20)
+    solve_jit = jax.jit(lambda xm: solve_isothermal(xi_max=xm, xi_out=xi_out).y)
+    with pytest.raises(
+        (eqx.EquinoxRuntimeError, jax.errors.JaxRuntimeError), match="xi_out"
+    ):
+        solve_jit(jnp.asarray(6.0))
