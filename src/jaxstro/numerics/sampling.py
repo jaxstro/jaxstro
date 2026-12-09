@@ -11,71 +11,106 @@ uniform deviate.
 """
 
 from functools import partial
+from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
 from jaxtyping import Array, Float
 
-from jaxstro.quad.sampled import cumulative_trapezoid
 
-__all__ = ["inverse_cdf_draw", "stratified_uniform"]
+__all__ = [
+    "InverseCDFDraw",
+    "inverse_cdf_draw",
+    "inverse_cdf_draw_checked",
+    "stratified_uniform",
+]
+
+
+class InverseCDFDraw(NamedTuple):
+    """A tabulated inverse-CDF draw and whether the table admits one."""
+
+    value: Float[Array, ""]
+    valid: Array
+
+
+def inverse_cdf_draw_checked(
+    weight: Float[Array, " n"],
+    grid: Float[Array, " n"],
+    unif: Float[Array, ""],
+) -> InverseCDFDraw:
+    r"""Exact inverse-CDF draw from a nonnegative weight tabulated on any grid.
+
+    The weight defines a **piecewise-linear density** on ``grid`` (spacing may be
+    non-uniform). Its CDF is the cumulative trapezoid integral with the actual
+    cell widths, exact for that density, and the draw inverts the CDF
+    **exactly**: inside cell ``k`` (width ``h``, end weights ``p_k``, ``p_{k+1}``)
+    the CDF is quadratic in the offset ``s``,
+    ``r = p_k s + (p_{k+1}-p_k) s^2 / (2h)``, solved without cancellation as
+
+    .. math:: s = \frac{2r}{p_k + \sqrt{p_k^2 + 2 r (p_{k+1}-p_k)/h}}.
+
+    So the sampled distribution is exactly the tabulated density (second-order
+    in the grid spacing for a smooth underlying density), with no first-order
+    interpolation mismatch between the integral and its inverse.
+
+    ``valid`` is False when the table admits no draw: a non-positive or
+    non-finite total weight, a negative weight, or ``unif`` outside ``[0, 1]``.
+    The value in an invalid lane is finite (an endpoint) so that callers that
+    compute and then mask a lane keep finite gradients; callers must use
+    ``valid`` for every lane whose value they use. Differentiable in ``weight``,
+    ``grid`` and ``unif``.
+    """
+    weight = jnp.asarray(weight)
+    grid = jnp.asarray(grid)
+    h = jnp.diff(grid)
+    cell = 0.5 * (weight[1:] + weight[:-1]) * h
+    cdf = jnp.concatenate([jnp.zeros(1, dtype=cell.dtype), jnp.cumsum(cell)])
+    total = cdf[-1]
+    valid = (
+        jnp.isfinite(total)
+        & (total > 0.0)
+        & jnp.all(weight >= 0.0)
+        & jnp.all(h > 0.0)
+        & (unif >= 0.0)
+        & (unif <= 1.0)
+    )
+    # An invalid table is replaced by a uniform density so that a computed-then-
+    # masked lane stays finite in value and gradient.
+    w = jnp.where(valid, weight, 1.0)
+    cell = 0.5 * (w[1:] + w[:-1]) * h
+    cdf = jnp.concatenate([jnp.zeros(1, dtype=cell.dtype), jnp.cumsum(cell)])
+    target = jnp.where(valid, unif, 0.5) * cdf[-1]
+    n_cells = h.shape[0]
+    k = jnp.clip(jnp.searchsorted(cdf, target, side="right") - 1, 0, n_cells - 1)
+    # The max/min below act only at rounding level: analytically r >= 0,
+    # the discriminant >= 0 and s <= h inside the located cell.
+    r = jnp.maximum(target - cdf[k], 0.0)
+    p0 = w[k]
+    slope = (w[k + 1] - p0) / h[k]
+    disc = jnp.maximum(p0 * p0 + 2.0 * r * slope, 0.0)
+    has_disc = disc > 0.0
+    root = jnp.where(has_disc, jnp.sqrt(jnp.where(has_disc, disc, 1.0)), 0.0)
+    denom = p0 + root
+    positive = denom > 0.0
+    s = jnp.where(positive, 2.0 * r / jnp.where(positive, denom, 1.0), 0.0)
+    value = grid[k] + jnp.minimum(s, h[k])
+    return InverseCDFDraw(value, valid)
 
 
 def inverse_cdf_draw(
     weight: Float[Array, " n"],
     grid: Float[Array, " n"],
     unif: Float[Array, ""],
-    reg: float = 1e-30,
 ) -> Float[Array, ""]:
-    r"""Differentiable inverse-CDF draw from an unnormalized weight on a uniform grid.
+    """Exact inverse-CDF draw; NaN where the table admits no draw.
 
-    Algorithm (inverse-CDF / PPF sampling)
-    --------------------------------------
-    1. Build the cumulative distribution of ``weight`` over ``grid`` with the
-       trapezoid rule, assuming **uniform** spacing inferred from the first cell
-       (``dx = grid[1] - grid[0]``). This reuses
-       :func:`jaxstro.quad.sampled.cumulative_trapezoid` (dx-outside ordering)
-       so the CDF is the ecosystem's single source of truth.
-    2. Normalize by the total mass ``total = cdf[-1]`` using a scale-invariant
-       zero-total guard (``jnp.where(total > 0, cdf / safe_total, 0.0)``): any
-       positive total weight normalizes cleanly regardless of physical scale
-       (including CGS densities ~1e-35), while zero total weight yields an
-       all-zero CDF and clamps the draw to ``grid[-1]`` instead of ``0/0 -> NaN``.
-       Callers MUST still enforce positivity when zero total weight is invalid.
-    3. Invert the CDF at ``unif`` with :func:`jnp.interp` (the quantile / PPF).
-
-    Differentiability
-    -----------------
-    Fully differentiable w.r.t. both ``weight`` and ``unif``; no data-dependent
-    shapes. Returns a scalar draw; use :func:`jax.vmap` to draw many independent
-    samples.
-
-    Parameters
-    ----------
-    weight
-        Unnormalized, nonnegative weights tabulated on ``grid`` (shape ``(n,)``).
-    grid
-        Uniformly spaced abscissae (shape ``(n,)``); spacing is taken from the
-        first cell.
-    unif
-        Scalar uniform deviate in ``[0, 1]`` to invert.
-    reg
-        Retained in the signature for backwards compatibility (unused; replaced
-        by the scale-invariant zero-total guard).
-
-    Returns
-    -------
-    Float[Array, ""]
-        Scalar draw in ``[grid[0], grid[-1]]``.
+    See :func:`inverse_cdf_draw_checked` for the method. A lane with zero or
+    non-finite total weight, a negative weight or ``unif`` outside ``[0, 1]``
+    returns NaN instead of a silently fabricated endpoint. Callers that
+    deliberately compute and mask such lanes should use the checked form.
     """
-    del reg
-    dx = grid[1] - grid[0]
-    cdf = cumulative_trapezoid(weight, dx=dx)
-    total = cdf[-1]
-    positive = total > 0.0
-    safe_total = jnp.where(positive, total, 1.0)
-    cdf_norm = jnp.where(positive, cdf / safe_total, 0.0)
-    return jnp.interp(unif, cdf_norm, grid)
+    draw = inverse_cdf_draw_checked(weight, grid, unif)
+    return jnp.where(draw.valid, draw.value, jnp.nan)
 
 
 @partial(jax.jit, static_argnames=("n",))

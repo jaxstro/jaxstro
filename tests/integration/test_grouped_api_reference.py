@@ -255,8 +255,7 @@ def test_api_sources_use_ascii_prose() -> None:
 
 def test_sampling_reference_matches_runtime_signatures_and_contracts() -> None:
     inverse_signature = inspect.signature(inverse_cdf_draw)
-    assert tuple(inverse_signature.parameters) == ("weight", "grid", "unif", "reg")
-    assert inverse_signature.parameters["reg"].default == 1e-30
+    assert tuple(inverse_signature.parameters) == ("weight", "grid", "unif")
 
     stratified_signature = inspect.signature(stratified_uniform)
     assert tuple(stratified_signature.parameters) == (

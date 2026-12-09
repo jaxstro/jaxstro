@@ -1,11 +1,12 @@
-# tests/test_sampling.py
+# tests/unit/test_sampling.py
 """
 Tests for jaxstro.numerics.sampling.
 
 Covers:
-- byte-for-byte parity with progenax's local inverse_cdf_draw (the origin),
-  including the zero-total-weight reg-guard case;
-- behavioral properties (monotonicity, bounds, known analytic CDF);
+- exactness of the inverse-CDF draw for the piecewise-linear density defined by
+  the table, on uniform AND non-uniform grids (closed-form oracles);
+- second-order convergence of the quantile to a smooth density's true quantile;
+- the validity contract (NaN / valid=False, finite masked-lane gradients);
 - FD-vs-AD grad-checks w.r.t. weight and unif.
 """
 
@@ -13,26 +14,11 @@ import jax
 import jax.numpy as jnp
 
 from jaxstro.numerics import sampling
-from jaxstro.numerics.sampling import inverse_cdf_draw
-from jaxstro.quad.sampled import cumulative_trapezoid
+from jaxstro.numerics.sampling import inverse_cdf_draw, inverse_cdf_draw_checked
 
-
-def _progenax_inverse_cdf_draw(weight, grid, unif, reg=1e-30):
-    """Local copy of progenax's reference implementation (the origin).
-
-    Verbatim semantics from
-    ``progenax/src/progenax/numerics.py::inverse_cdf_draw`` so the parity test
-    compares against the exact origin without importing progenax.
-    """
-    dx = grid[1] - grid[0]
-    cdf = cumulative_trapezoid(weight, dx=dx)
-    cdf = cdf / (cdf[-1] + reg)
-    return jnp.interp(unif, cdf, grid)
-
-
-# A handful of representative inputs: smooth, uniform, peaked-looking, and the
-# degenerate zero-total-weight case that exercises the +reg guard.
 GRID = jnp.linspace(0.0, 1.0, 65)
+# Deliberately non-uniform: clustered toward 0.
+NU_GRID = jnp.linspace(0.0, 1.0, 65) ** 2
 WEIGHTS = {
     "uniform": jnp.ones_like(GRID),
     "linear_ramp": GRID,
@@ -40,61 +26,62 @@ WEIGHTS = {
     "nonuniform_spiky": jnp.array(
         [3.0 if i % 7 == 0 else 0.2 for i in range(GRID.shape[0])]
     ),
-    "zero_total": jnp.zeros_like(GRID),
 }
-UNIFS = [0.0, 0.1, 0.37, 0.5, 0.83, 1.0]
+UNIFS = jnp.array([0.0, 0.1, 0.37, 0.5, 0.83, 1.0])
 
 
-class TestParity:
-    """jaxstro must reproduce the progenax origin byte-for-byte."""
+class TestExactness:
+    """The draw inverts the tabulated (piecewise-linear) density exactly."""
 
-    def test_byte_for_byte_all_cases(self):
-        for name, w in WEIGHTS.items():
-            for u in UNIFS:
-                u = jnp.asarray(u)
-                got = inverse_cdf_draw(w, GRID, u)
-                ref = _progenax_inverse_cdf_draw(w, GRID, u)
-                assert jnp.array_equal(got, ref), f"parity mismatch: {name}, u={u}"
+    def test_uniform_density_on_nonuniform_grid(self):
+        d = jax.vmap(lambda u: inverse_cdf_draw(jnp.ones_like(NU_GRID), NU_GRID, u))(UNIFS)
+        assert jnp.allclose(d, UNIFS, rtol=0.0, atol=1e-15)
 
-    def test_zero_weight_reg_guard_finite(self):
-        """Zero total weight must yield a finite draw (not NaN) via +reg."""
-        for u in UNIFS:
-            draw = inverse_cdf_draw(WEIGHTS["zero_total"], GRID, jnp.asarray(u))
-            # Core reg-guard contract: finite (not NaN) instead of 0/0.
-            assert jnp.isfinite(draw), f"zero-weight draw not finite at u={u}"
-            # Draw stays within grid bounds (jnp.interp clamps against the
-            # all-zero CDF). Exact value is byte-checked against the origin in
-            # test_byte_for_byte_all_cases.
-            assert GRID.min() <= draw <= GRID.max()
+    def test_linear_density_is_exact_sqrt(self):
+        """p(x) = x on [0, 1]: F = x^2, quantile sqrt(u), for any grid."""
+        for grid in (GRID, NU_GRID):
+            d = jax.vmap(lambda u: inverse_cdf_draw(grid, grid, u))(UNIFS)
+            assert jnp.allclose(d, jnp.sqrt(UNIFS), rtol=0.0, atol=2e-15)
+
+    def test_smooth_density_converges_second_order(self):
+        """p = exp(-3x) on [0, 1]: quantile error falls by ~4 per grid halving."""
+        u = jnp.linspace(0.02, 0.98, 25)
+        exact = -jnp.log1p(-u * (1 - jnp.exp(-3.0))) / 3.0
+        errs = []
+        for n in (33, 65, 129):
+            g = jnp.linspace(0.0, 1.0, n) ** 1.5
+            d = jax.vmap(lambda ui: inverse_cdf_draw(jnp.exp(-3.0 * g), g, ui))(u)
+            errs.append(float(jnp.max(jnp.abs(d - exact))))
+        assert 3.5 < errs[0] / errs[1] < 4.5 and 3.5 < errs[1] / errs[2] < 4.5, errs
+
+    def test_monotonic_and_bounded(self):
+        for w in WEIGHTS.values():
+            us = jnp.linspace(0.0, 1.0, 50)
+            d = jax.vmap(lambda u: inverse_cdf_draw(w, GRID, u))(us)
+            assert jnp.all(jnp.diff(d) >= 0.0)
+            assert jnp.all((d >= GRID[0]) & (d <= GRID[-1]))
 
 
-class TestBehavior:
-    """Behavioral / analytic checks."""
+class TestValidity:
+    def test_zero_total_is_nan_and_flagged(self):
+        z = jnp.zeros_like(GRID)
+        assert jnp.isnan(inverse_cdf_draw(z, GRID, jnp.asarray(0.3)))
+        draw = inverse_cdf_draw_checked(z, GRID, jnp.asarray(0.3))
+        assert not bool(draw.valid) and jnp.isfinite(draw.value)
 
-    def test_monotonic_in_unif(self):
-        w = WEIGHTS["gaussian_bump"]
-        us = jnp.linspace(0.0, 1.0, 50)
-        draws = jax.vmap(lambda u: inverse_cdf_draw(w, GRID, u))(us)
-        diffs = jnp.diff(draws)
-        assert jnp.all(diffs >= -1e-12), "draws not monotonic non-decreasing in unif"
+    def test_negative_weight_and_out_of_range_unif_are_invalid(self):
+        w = jnp.ones_like(GRID).at[10].set(-0.1)
+        assert not bool(inverse_cdf_draw_checked(w, GRID, jnp.asarray(0.5)).valid)
+        for u in (-0.01, 1.01):
+            assert jnp.isnan(inverse_cdf_draw(jnp.ones_like(GRID), GRID, jnp.asarray(u)))
 
-    def test_draws_within_grid_bounds(self):
-        for name, w in WEIGHTS.items():
-            for u in UNIFS:
-                draw = inverse_cdf_draw(w, GRID, jnp.asarray(u))
-                assert draw >= GRID.min() - 1e-12
-                assert draw <= GRID.max() + 1e-12
+    def test_masked_invalid_lane_keeps_finite_gradients(self):
+        def masked(w):
+            draw = inverse_cdf_draw_checked(w, GRID, jnp.asarray(0.4))
+            return jnp.where(draw.valid, draw.value, 0.0)
 
-    def test_uniform_weight_linear_cdf(self):
-        """Uniform weight -> linear CDF -> draw ~= grid[0] + unif*range."""
-        w = WEIGHTS["uniform"]
-        lo, hi = GRID[0], GRID[-1]
-        for u in [0.1, 0.25, 0.5, 0.75, 0.9]:
-            draw = inverse_cdf_draw(w, GRID, jnp.asarray(u))
-            expected = lo + u * (hi - lo)
-            # CDF from trapezoid of a constant is exactly linear in index; on a
-            # uniform grid this matches lo + u*range to interpolation precision.
-            assert jnp.abs(draw - expected) < 1e-3, f"u={u}: {draw} vs {expected}"
+        g = jax.grad(masked)(jnp.zeros_like(GRID))
+        assert jnp.all(jnp.isfinite(g))
 
 
 class TestGradients:
@@ -129,8 +116,8 @@ class TestGradients:
             rel = jnp.abs(ad[i] - fd) / (jnp.abs(fd) + 1.0)
             assert rel <= 1e-5, f"component {i}: AD={ad[i]} FD={fd} rel={rel}"
 
-    def test_reg_guard_does_not_poison_normal_gradients(self):
-        """At nonzero total weight the zero-total guard is inactive."""
+    def test_validity_guard_does_not_poison_normal_gradients(self):
+        """At positive total weight the validity guard is inactive."""
         w0 = WEIGHTS["linear_ramp"] + 0.5  # strictly positive, large total
         u0 = jnp.asarray(0.6)
         ad = jax.grad(lambda w: inverse_cdf_draw(w, GRID, u0))(w0)
@@ -138,7 +125,7 @@ class TestGradients:
         assert jnp.any(jnp.abs(ad) > 0)
 
     def test_cgs_scale_weight_preserves_cdf_and_grad(self):
-        """Catches scale-dependent +reg collapse on small positive (e.g. CGS ~1e-35) weights."""
+        """Small positive (e.g. CGS ~1e-35) weights give the same draw and scaled gradient."""
         w_unit = jnp.ones_like(GRID)
         w_cgs = 1e-35 * jnp.ones_like(GRID)
         u0 = jnp.asarray(0.25)

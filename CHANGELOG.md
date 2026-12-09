@@ -22,6 +22,14 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
   `dx = (du - dF/dtheta . dtheta) / f(x)` as a `custom_jvp`. Parameters are passed
   explicitly as a pytree.
 
+- **`inverse_cdf_draw` inverts the tabulated density exactly on any grid.** It used the
+  first cell's spacing for the whole grid (wrong draws on a non-uniform grid) and inverted
+  a trapezoid CDF by linear interpolation (first-order and inconsistent with the integral).
+  It now inverts the piecewise-linear density's quadratic CDF in each cell with the true
+  cell widths (second order), and returns NaN instead of `grid[-1]` when the table admits no
+  draw. `inverse_cdf_draw_checked` returns `(value, valid)` for callers that compute and
+  mask lanes. The unused `reg` argument is removed.
+
 ### Added
 
 - **Canonical `jaxstro.quad` Phase A capability** — sampled-data integration,
