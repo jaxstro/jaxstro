@@ -11,12 +11,16 @@ lives inside startrax.
 
 from __future__ import annotations
 
+import hashlib
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .records import (
+    VERIFICATION_LADDER,
+    verification_rank,
     AtlasDecisionRecord,
     AtlasRelationRecord,
     CaveatRecord,
@@ -368,12 +372,22 @@ class ResolvedSource:
     source_note_path: Path | None
 
 
+def pdf_sha256(path: Path) -> str:
+    """SHA-256 of a file, read in blocks."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def resolve(
     registry_root: Path,
     bibkey: str,
     *,
     library_root: Path | None = None,
     notes_root: Path | None = None,
+    strict: bool = False,
 ) -> ResolvedSource:
     """Resolve a bibkey to its records and, if given a library, its PDF.
 
@@ -381,6 +395,13 @@ def resolve(
     the PDF library is external to any package (in this project it is the
     brain, which is read-only from here), and a registry that hard-coded a path
     to it would not survive being moved to another package.
+
+    When the library holds the PDF its SHA-256 is compared with the record's
+    ``pdf_sha256``: ``pdf_status`` is ``"found"`` on a match and
+    ``"hash-mismatch"`` otherwise, so a replaced or wrong file is never
+    mistaken for the pinned source. ``"not-searched"`` means no library was
+    given (the public, PDF-free case); ``"missing"`` that the library lacks it.
+    With ``strict=True`` a ``"missing"`` or ``"hash-mismatch"`` raises.
     """
     bundle = load_source(registry_root, bibkey)
     directory = source_directory(registry_root, bibkey)
@@ -392,10 +413,17 @@ def resolve(
         pdf_status = "not-searched"
     else:
         candidate = Path(library_root) / f"{bibkey}.pdf"
-        if candidate.exists():
-            pdf_path, pdf_status = candidate, "found"
-        else:
+        if not candidate.exists():
             pdf_status = "missing"
+        elif pdf_sha256(candidate) != bundle.source.pdf_sha256:
+            pdf_path, pdf_status = candidate, "hash-mismatch"
+        else:
+            pdf_path, pdf_status = candidate, "found"
+    if strict and pdf_status in {"missing", "hash-mismatch"}:
+        raise RegistryError(
+            f"{bibkey}: PDF {pdf_status} in {library_root} (pinned sha256 "
+            f"{bundle.source.pdf_sha256})"
+        )
 
     note_path: Path | None = None
     if notes_root is not None:
@@ -411,3 +439,52 @@ def resolve(
         pdf_status=pdf_status,
         source_note_path=note_path,
     )
+
+
+def effective_verification(bundle: SourceBundle, equation_id: str) -> str:
+    """The weakest verification among an equation's source and its coefficients.
+
+    A relation is only as verified as the least-verified number it uses.
+    """
+    if equation_id not in bundle.equations:
+        raise RegistryError(f"{bundle.source.id}: no equation {equation_id!r}")
+    statuses = [bundle.source.verification]
+    statuses += [
+        c.verification
+        for c in bundle.coefficients_for(bundle.equations[equation_id]).values()
+    ]
+    return min(statuses, key=verification_rank)
+
+
+def require_status(
+    registry_root: Path,
+    equations: Iterable[tuple[str, str]],
+    minimum: str,
+    *,
+    library_root: Path | None = None,
+) -> None:
+    """Refuse unless every ``(bibkey, equation_id)`` is verified at ``minimum`` or above.
+
+    This is the gate a manuscript runs over every equation it displays. With
+    ``library_root`` it also requires each held PDF to match its pinned hash.
+    All offenders are reported at once.
+    """
+    floor = verification_rank(minimum)
+    offenders: list[str] = []
+    for bibkey, equation_id in equations:
+        try:
+            resolved = resolve(
+                registry_root, bibkey, library_root=library_root,
+                strict=library_root is not None,
+            )
+            status = effective_verification(resolved.bundle, equation_id)
+        except RegistryError as error:
+            offenders.append(str(error))
+            continue
+        if verification_rank(status) < floor:
+            offenders.append(f"{bibkey}:{equation_id} is {status}, needs {minimum}")
+    if offenders:
+        raise RegistryError(
+            f"{len(offenders)} equation(s) below {minimum} "
+            f"(ladder: {' < '.join(VERIFICATION_LADDER)}):\n  " + "\n  ".join(offenders)
+        )

@@ -93,7 +93,7 @@ from jaxstro.contracts import get_callable_contract
 
 ## Unclassified callable surfaces
 
-The runtime export audit found **173** public callables without callable-level records:
+The runtime export audit found **177** public callables without callable-level records:
 
 - `jaxstro.atmospheres.acquisition_rows_to_markdown`
 - `jaxstro.atmospheres.build_bosz_index`
@@ -190,6 +190,7 @@ The runtime export audit found **173** public callables without callable-level r
 - `jaxstro.registry.binding_value`
 - `jaxstro.registry.coefficient_value`
 - `jaxstro.registry.default_registry_root`
+- `jaxstro.registry.effective_verification`
 - `jaxstro.registry.load_atlas_decisions`
 - `jaxstro.registry.load_atlas_relations`
 - `jaxstro.registry.load_claims`
@@ -202,9 +203,12 @@ The runtime export audit found **173** public callables without callable-level r
 - `jaxstro.registry.load_source_symbols`
 - `jaxstro.registry.load_symbol_table`
 - `jaxstro.registry.missing_files`
+- `jaxstro.registry.pdf_sha256`
+- `jaxstro.registry.require_status`
 - `jaxstro.registry.resolve`
 - `jaxstro.registry.source_directory`
 - `jaxstro.registry.unresolved_implementations`
+- `jaxstro.registry.verification_rank`
 - `jaxstro.spatial.approx_knn_candidates`
 - `jaxstro.spatial.assign_particles_to_bins`
 - `jaxstro.spatial.assign_to_cells_linear`

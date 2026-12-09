@@ -67,10 +67,10 @@ and an unclassified symbol is not treated as supported.
 
 | Metric identity | Symbol | Value | Units |
 | --- | --- | ---: | --- |
-| Registered public modules | `N_module,contract` | 19 | modules |
+| Registered public modules | `N_module,contract` | 22 | modules |
 | Callable-level contracts | `N_callable,contract` | 18 | callables |
-| Explicitly unclassified public callables | `N_callable,unclassified` | 242 | callables |
-| Module-inherited public record types | `N_symbol,inherited` | 178 | symbols |
+| Explicitly unclassified public callables | `N_callable,unclassified` | 177 | callables |
+| Module-inherited public record types | `N_symbol,inherited` | 168 | symbols |
 
 **Unified evidence infrastructure: implemented.** Computational measurements,
 source provenance, and scientific policy remain separate evidence classes.

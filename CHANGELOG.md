@@ -32,6 +32,15 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
 
 ### Added
 
+- **Registry provenance enforcement.** `resolve()` now hashes a held PDF against the
+  record's `pdf_sha256` (`pdf_status` `"hash-mismatch"` on disagreement; `strict=True`
+  raises on a missing or mismatched PDF; no library given stays `"not-searched"`, so
+  public PDF-free use is unaffected). `VERIFICATION_LADDER` orders the statuses,
+  `effective_verification` takes the weakest of an equation's source and coefficients,
+  and `require_status(root, [(bibkey, equation_id), ...], minimum, library_root=...)`
+  refuses, listing every offender, unless all are verified at `minimum` or above: the
+  gate a manuscript runs over the equations it displays.
+
 - **Canonical `jaxstro.quad` Phase A capability** — sampled-data integration,
   fixed Gaussian, cosine, and tanh-sinh rules, five adaptive one-dimensional
   families, typed domains and measures, explicit error and work evidence, and

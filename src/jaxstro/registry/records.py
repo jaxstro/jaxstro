@@ -38,6 +38,28 @@ VERIFICATION_STATUSES = frozenset(
         "needs-source-verification",  # nobody has
     }
 )
+#: The statuses in increasing order of authority. ``self-verified`` is a
+#: mechanical identity check, so it ranks above "nobody has" and below any read
+#: of the source.
+VERIFICATION_LADDER = (
+    "needs-source-verification",
+    "self-verified",
+    "agent-verified",
+    "cross-verified",
+    "researcher-verified",
+    "source-verified",
+)
+assert frozenset(VERIFICATION_LADDER) == VERIFICATION_STATUSES
+
+
+def verification_rank(status: str) -> int:
+    """Position of ``status`` on :data:`VERIFICATION_LADDER` (higher = stronger)."""
+    try:
+        return VERIFICATION_LADDER.index(status)
+    except ValueError:
+        raise RegistryError(f"unknown verification status {status!r}") from None
+
+
 # Verification has two useful rungs before a direct human source read:
 # ``agent-verified`` means an agent inspected the pinned primary source at the
 # registered locator; ``cross-verified`` means two independent agent evidence
