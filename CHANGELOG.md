@@ -11,6 +11,17 @@ First public-grade release of jaxstro, the shared JAX-native foundation library 
 the differentiable astrophysics ecosystem (gravax, progenax, fluxax, …). Covers the
 Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient layer.
 
+### Changed (breaking, pre-release)
+
+- **`newton_ppf` removed; replaced by `certified_ppf(cdf, params, u, lo, hi)`.** The old
+  solver ran a fixed 20-30 Newton steps with a clip to the support and a density floor,
+  had no convergence test, and differentiated the unrolled iteration. `certified_ppf`
+  runs bracketed Newton-bisection to convergence in the quantile (`|dx| <= atol + rtol|x|`,
+  default `rtol` = 4 eps), returns NaN for no bracket, non-convergence or a non-positive
+  density, and supplies the exact implicit-function derivative
+  `dx = (du - dF/dtheta . dtheta) / f(x)` as a `custom_jvp`. Parameters are passed
+  explicitly as a pytree.
+
 ### Added
 
 - **Canonical `jaxstro.quad` Phase A capability** — sampled-data integration,

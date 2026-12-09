@@ -942,129 +942,184 @@ def newton_with_grad(
     return x_f
 
 
-def newton_ppf(
+class PPFSolveResult(NamedTuple):
+    """Primal solve of ``cdf(x) = u`` on a bracket (no derivative claim)."""
+
+    root: Float[Array, "..."]
+    converged: Array
+    n_iter: Array
+
+
+def _ppf_rtsafe(g, dg, x0, lo, hi, *, atol, rtol, max_iter):
+    """Bracketed Newton-bisection (Press et al. ``rtsafe``) for an increasing ``g``.
+
+    Newton is taken when it stays inside the bracket and at least halves the
+    previous step; otherwise the bracket is bisected, so the bracket width
+    contracts at least geometrically. Convergence: an exact zero residual, or a
+    step ``|dx| <= atol + rtol*|x|``. The primal is not differentiated (the
+    derivative is supplied by the implicit-function rule of ``certified_ppf``),
+    so a ``while_loop`` is used and the iteration stops as soon as it converges.
+    """
+    g_lo = g(lo)
+    g_hi = g(hi)
+    exact_lo = g_lo == 0.0
+    exact_hi = g_hi == 0.0
+    bracketed = (g_lo < 0.0) & (g_hi > 0.0)
+    inside = (x0 > lo) & (x0 < hi)
+    x_init = jnp.where(inside, x0, 0.5 * (lo + hi))
+    f_init = g(x_init)
+    df_init = dg(x_init)
+    xl = jnp.where(f_init < 0.0, x_init, lo)
+    xh = jnp.where(f_init < 0.0, hi, x_init)
+    width = hi - lo
+    done0 = exact_lo | exact_hi | ~bracketed | (f_init == 0.0)
+    conv0 = exact_lo | exact_hi | (bracketed & (f_init == 0.0))
+    root0 = jnp.where(exact_lo, lo, jnp.where(exact_hi, hi, x_init))
+
+    def cond(state):
+        _, _, _, _, _, _, _, it, done, _ = state
+        return (~done) & (it < max_iter)
+
+    def body(state):
+        x, f, df, xl, xh, dx, dx_old, it, done, conv = state
+        newton_outside = ((x - xh) * df - f) * ((x - xl) * df - f) > 0.0
+        newton_slow = jnp.abs(2.0 * f) > jnp.abs(dx_old * df)
+        bisect = newton_outside | newton_slow | ~(df > 0.0)
+        dx_bis = 0.5 * (xh - xl)
+        safe_df = jnp.where(df > 0.0, df, 1.0)
+        dx_new_raw = f / safe_df
+        dx_new = jnp.where(bisect, dx_bis, dx_new_raw)
+        x_new = jnp.where(bisect, xl + dx_bis, x - dx_new_raw)
+        tol = atol + rtol * jnp.abs(x_new)
+        step_converged = jnp.abs(dx_new) <= tol
+        f_new = g(x_new)
+        df_new = dg(x_new)
+        xl_new = jnp.where(f_new < 0.0, x_new, xl)
+        xh_new = jnp.where(f_new < 0.0, xh, x_new)
+        conv_new = step_converged | (f_new == 0.0)
+        return (
+            x_new, f_new, df_new, xl_new, xh_new, dx_new, dx, it + 1,
+            conv_new | ~jnp.isfinite(f_new), conv_new & jnp.isfinite(f_new),
+        )
+
+    init = (
+        root0, f_init, df_init, xl, xh, width, width,
+        jnp.asarray(0, jnp.int32), done0, conv0,
+    )
+    x, _, _, _, _, _, _, it, _, conv = lax.while_loop(cond, body, init)
+    return PPFSolveResult(x, conv, it)
+
+
+def certified_ppf(
+    cdf: Callable[[Float[Array, ""], Any], Float[Array, ""]],
+    params: Any,
     u: Union[float, Float[Array, "..."]],
-    cdf: ScalarFn,
-    x0: Union[float, Float[Array, "..."]],
-    lo: Union[float, Float[Array, "..."]],
-    hi: Union[float, Float[Array, "..."]],
-    pdf: Optional[ScalarFn] = None,
-    n_iter: int = 20,
-    pdf_floor: float = 1e-30,
+    lo: Union[float, Float[Array, ""]],
+    hi: Union[float, Float[Array, ""]],
+    *,
+    pdf: Optional[Callable[[Float[Array, ""], Any], Float[Array, ""]]] = None,
+    x0: Optional[Union[float, Float[Array, "..."]]] = None,
+    atol: float = 0.0,
+    rtol: Optional[float] = None,
+    max_iter: int = 200,
 ) -> Float[Array, "..."]:
-    r"""
-    Generic percent-point-function (PPF / inverse-CDF) solver via Newton.
+    r"""Inverse CDF ``x = F^{-1}(u; params)`` with a certified root and exact derivative.
 
-    Solves ``cdf(x) = u`` for ``x`` using a fixed number of Newton
-    iterations. This is the inverse-CDF inversion at the heart of
-    reparameterized sampling (e.g. IMF sampling): given a uniform draw
-    ``u`` in ``(0, 1)``, it returns the quantile ``x = F^{-1}(u)``.
+    Solves ``cdf(x, params) = u`` on the support ``[lo, hi]`` with a bracketed
+    Newton-bisection iteration run to convergence in ``x``:
+    ``|dx| <= atol + rtol |x|`` (default ``rtol`` = 4 machine epsilons, i.e. a
+    few ulp of the quantile; ``atol`` is in the units of ``x`` and is needed only
+    when the support contains ``x = 0``). Because ``F`` is monotone with
+    ``F(lo) = 0`` and ``F(hi) = 1``, a bracket exists for every ``u`` in
+    ``[0, 1]``.
 
-    Algorithm
-    ---------
-    Newton's method applied to the residual ``g(x) = cdf(x) - u``.
-    Since ``g'(x) = cdf'(x) = pdf(x)``, each step is::
+    **Certificate.** The result is NaN, never a silently wrong quantile, when
+    ``u`` lies outside ``[0, 1]`` (no bracket), when the iteration does not
+    converge within ``max_iter`` steps, or when the density at the root is not
+    finite and positive (the implicit derivative would not exist).
 
-        x_{k+1} = x_k - (cdf(x_k) - u) / pdf(x_k)
+    **Derivative.** By the implicit function theorem on ``F(x; theta) = u``,
 
-    The PDF (CDF derivative) is supplied via ``pdf`` if available, else
-    obtained automatically as ``jax.grad(cdf)`` (vmapped to handle array
-    ``x``). The update is clipped to ``[lo, hi]`` after every step so the
-    iterate never leaves the support. A density floor
-    ``pdf_floor / max(|x_k|, |x0|)`` guards the division when the density is
-    near zero (flat-CDF regions). Because a density has units ``1/x``, the
-    floor scales with ``x``: the result is invariant under a change of the
-    units of ``x`` (for example Msun to g).
+    .. math::
+        \dot x = \frac{\dot u - \partial_\theta F(x^*; \theta)\cdot\dot\theta}{f(x^*; \theta)},
 
-    This is deliberately decoupled from any specific distribution: callers
-    pass their own ``cdf`` (closing over distribution parameters), an
-    initial guess ``x0``, and the support bounds. A good ``x0`` (e.g. a
-    closed-form approximate inverse) reduces the iterations needed.
+    supplied as a ``custom_jvp`` (forward and reverse mode, any order through
+    ``cdf``). The solver iterations are never differentiated. ``lo``, ``hi`` and
+    ``x0`` are search inputs only; their tangents are ignored (the support's
+    dependence on ``theta`` must be expressed inside ``cdf``).
 
     Parameters
     ----------
-    u : Array
-        Target CDF value(s) in ``(0, 1)``. Shape broadcasts with ``x0``.
-    cdf : callable
-        Cumulative distribution function ``cdf(x) -> F(x)``. Must be
-        differentiable if ``pdf`` is not supplied.
-    x0 : Array
-        Initial guess for the quantile(s), same shape as ``u``.
-    lo, hi : Array
-        Lower/upper bounds of the support; iterates are clipped to
-        ``[lo, hi]``.
-    pdf : callable, optional
-        Density ``pdf(x) = cdf'(x)``. If ``None`` (default), computed via
-        automatic differentiation of ``cdf``.
-    n_iter : int
-        Number of Newton iterations (fixed; NOT convergence-based). Default
-        20 gives ample precision for smooth unimodal CDFs from a reasonable
-        guess.
-    pdf_floor : float
-        Dimensionless density floor (default 1e-30). The denominator is
-        ``pdf(x_k) + pdf_floor / max(|x_k|, |x0|)``; if both are zero the
-        floor is ``pdf_floor`` in the units of ``1/x``.
-
-    Returns
-    -------
-    Array
-        Quantile(s) ``x`` such that ``cdf(x) ~= u``.
-
-    Notes
-    -----
-    Fully compatible with ``jit``, ``vmap``, and ``grad``: uses ``lax.scan``
-    with a fixed iteration count (no ``while_loop``), additive (not
-    branching) safe division, and ``clip`` for bounds. Gradients flow
-    through every iteration, so the result is differentiable BOTH w.r.t.
-    ``u`` AND w.r.t. any distribution parameters captured inside ``cdf``
-    (or ``pdf``) — verified by FD-vs-AD grad-checks against the analytic
-    exponential PPF.
-
-    Example
-    -------
-    >>> import jax.numpy as jnp
-    >>> # Exponential: F(x) = 1 - exp(-lam x), true PPF = -ln(1-u)/lam
-    >>> lam = 2.0
-    >>> u = jnp.array([0.1, 0.5, 0.9])
-    >>> x = newton_ppf(u, lambda x: 1.0 - jnp.exp(-lam * x),
-    ...                x0=jnp.ones_like(u), lo=0.0, hi=100.0)
-    >>> jnp.allclose(x, -jnp.log1p(-u) / lam, atol=1e-6)
-    Array(True, dtype=bool)
+    cdf : callable ``cdf(x, params)``
+        Monotone increasing CDF, scalar ``x``.
+    params : pytree
+        Parameters differentiated through ``cdf``.
+    u : array
+        Target CDF values.
+    lo, hi : scalar or array broadcastable to ``u``
+        Support bounds.
+    pdf : callable ``pdf(x, params)``, optional
+        Density; default ``d cdf / dx`` by autodiff.
+    x0 : array, optional
+        Starting point (e.g. a closed-form approximate inverse). Ignored where it
+        is not strictly inside the bracket.
     """
-    u = jnp.asarray(u)
-    x0 = jnp.asarray(x0)
-    lo = jnp.asarray(lo)
-    hi = jnp.asarray(hi)
+    u = jnp.asarray(u, dtype=jnp.result_type(u, 0.0))
+    dtype = u.dtype
+    rtol_v = 4.0 * jnp.finfo(dtype).eps if rtol is None else rtol
+    lo_b = jnp.broadcast_to(jnp.asarray(lo, dtype), u.shape)
+    hi_b = jnp.broadcast_to(jnp.asarray(hi, dtype), u.shape)
+    x0_b = (
+        jnp.full(u.shape, jnp.nan, dtype)
+        if x0 is None
+        else jnp.broadcast_to(jnp.asarray(x0, dtype), u.shape)
+    )
 
     if pdf is None:
-        # Elementwise derivative of the (possibly vectorized) CDF. vmap over
-        # a raveled view so jax.grad sees a scalar->scalar map, then restore
-        # shape. This keeps the AD path correct for array-valued x.
-        grad_scalar = jax.grad(lambda xi: jnp.reshape(cdf(xi), ()))
-
-        def pdf_fn(x):
-            x_arr = jnp.asarray(x)
-            flat = jax.vmap(grad_scalar)(x_arr.ravel())
-            return flat.reshape(x_arr.shape)
+        def pdf_fn(x, p):
+            return jax.grad(cdf, argnums=0)(x, p)
     else:
         pdf_fn = pdf
 
-    def step(x, _):
-        residual = cdf(x) - u
-        dens = pdf_fn(x)
-        # A density has units 1/x, so the floor scales as 1/|x|; pdf_floor is
-        # dimensionless. The absolute floor is kept only when x_k = x0 = 0.
-        x_scale = jnp.maximum(jnp.abs(x), jnp.abs(x0))
-        has_scale = x_scale > 0.0
-        floor = jnp.where(
-            has_scale, pdf_floor / jnp.where(has_scale, x_scale, 1.0), pdf_floor
-        )
-        x_new = x - residual / (dens + floor)
-        x_new = jnp.clip(x_new, lo, hi)
-        return x_new, None
+    def solve_all(u_, p, lo_, hi_, x0_):
+        def one(ui, loi, hii, x0i):
+            res = _ppf_rtsafe(
+                lambda x: cdf(x, p) - ui,
+                lambda x: pdf_fn(x, p),
+                x0i, loi, hii, atol=atol, rtol=rtol_v, max_iter=max_iter,
+            )
+            dens = pdf_fn(res.root, p)
+            ok = res.converged & jnp.isfinite(dens) & (dens > 0.0)
+            return jnp.where(ok, res.root, jnp.nan)
 
-    x_f, _ = lax.scan(step, x0, None, length=n_iter)
-    return x_f
+        flat = jax.vmap(one)(
+            u_.ravel(), lo_.ravel(), hi_.ravel(), x0_.ravel()
+        )
+        return flat.reshape(u_.shape)
+
+    @jax.custom_jvp
+    def ppf(u_, p, lo_, hi_, x0_):
+        return solve_all(
+            u_, p, lax.stop_gradient(lo_), lax.stop_gradient(hi_),
+            lax.stop_gradient(x0_),
+        )
+
+    @ppf.defjvp
+    def ppf_jvp(primals, tangents):
+        u_, p, lo_, hi_, x0_ = primals
+        du, dp, _, _, _ = tangents
+        x = ppf(u_, p, lo_, hi_, x0_)
+        x_flat = x.ravel()
+
+        def dF_dtheta(xi):
+            return jax.jvp(lambda q: cdf(xi, q), (p,), (dp,))[1]
+
+        dens = jax.vmap(lambda xi: pdf_fn(xi, p))(x_flat)
+        dF = jax.vmap(dF_dtheta)(x_flat)
+        dx = (jnp.ravel(du) - dF) / dens
+        return x, dx.reshape(x.shape)
+
+    return ppf(u, params, lo_b, hi_b, x0_b)
 
 
 def monotone_inverse_interp(
@@ -1158,6 +1213,7 @@ __all__ = [
     "newton",
     "newton_with_grad",
     "newton_1d",
-    "newton_ppf",
+    "certified_ppf",
+    "PPFSolveResult",
     "monotone_inverse_interp",
 ]

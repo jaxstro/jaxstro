@@ -914,151 +914,153 @@ class TestNewtonWithGrad:
         assert jnp.isfinite(g)
 
 
-class TestNewtonPPF:
-    """Tests for newton_ppf: generic fixed-iteration Newton PPF inversion.
+class TestCertifiedPPF:
+    """certified_ppf: converged bracketed inverse CDF with an implicit derivative.
 
-    Analytic case: exponential distribution.
-        CDF: F(x) = 1 - exp(-lam * x)
-        PPF: x = -ln(1 - u) / lam   (closed form)
+    Analytic oracles:
+      exponential  F = 1 - exp(-lam x),           x = -log1p(-u)/lam
+      power law    F = (x^k - a^k)/(b^k - a^k),   x = (a^k + u (b^k - a^k))^(1/k), k = 1 - alpha
     """
 
     @staticmethod
     def _exp_cdf(x, lam):
-        return 1.0 - jnp.exp(-lam * x)
+        return -jnp.expm1(-lam * x)
 
     @staticmethod
-    def _exp_ppf_true(u, lam):
-        return -jnp.log1p(-u) / lam
+    def _pl_cdf(x, p):
+        alpha, a, b = p
+        k = 1.0 - alpha
+        return (x**k - a**k) / (b**k - a**k)
 
-    def test_matches_analytic_ppf(self):
-        """newton_ppf should match the closed-form exponential PPF to ~1e-6."""
+    @staticmethod
+    def _pl_ppf(u, p):
+        alpha, a, b = p
+        k = 1.0 - alpha
+        return (a**k + u * (b**k - a**k)) ** (1.0 / k)
+
+    U = jnp.array([1e-12, 1e-6, 0.01, 0.3, 0.5, 0.9, 0.99, 1 - 1e-6, 1 - 1e-12])
+
+    def test_exponential_matches_closed_form_to_few_ulp(self):
         lam = 1.7
-        u = jnp.linspace(0.01, 0.99, 99)
-        x0 = jnp.full_like(u, 1.0)  # neutral starting guess
-
-        ppf = rootfinding.newton_ppf(
-            u,
-            lambda x: self._exp_cdf(x, lam),
-            x0=x0,
-            lo=0.0,
-            hi=100.0,
+        x = rootfinding.certified_ppf(
+            lambda x, p: self._exp_cdf(x, p), lam, self.U, 0.0, 100.0, atol=1e-300
         )
-        expected = self._exp_ppf_true(u, lam)
-        assert jnp.allclose(ppf, expected, atol=1e-6, rtol=1e-6)
+        exact = -jnp.log1p(-self.U) / lam
+        # Error bound: rounding of F (~eps) propagated by 1/f, plus ulps of x.
+        eps = jnp.finfo(jnp.float64).eps
+        bound = 8 * eps * (jnp.abs(exact) + 1.0 / (lam * (1.0 - self.U)))
+        assert jnp.all(jnp.abs(x - exact) <= bound)
 
-    def test_converges_at_cgs_scale(self):
-        """The density floor must not dominate a CGS-scale density.
+    def test_salpeter_power_law_relative_error_in_mass(self):
+        p = (2.35, 0.08, 100.0)
+        x = rootfinding.certified_ppf(self._pl_cdf, p, self.U, p[1], p[2])
+        exact = self._pl_ppf(self.U, p)
+        assert jnp.all(jnp.isfinite(x))
+        rel = jnp.abs(x / exact - 1.0)
+        # Attainable accuracy: eps relative in x, plus CDF rounding eps/(f x).
+        dens = jax.vmap(jax.grad(self._pl_cdf), in_axes=(0, None))(exact, p)
+        bound = 8 * jnp.finfo(jnp.float64).eps * (1.0 + 1.0 / (dens * exact))
+        assert jnp.all(rel <= bound), (rel, bound)
 
-        At x ~ 1e33 g the exponential density is ~5e-34 g^-1; an absolute
-        1e-30 floor shrank every Newton step by ~1e4.
+    def test_endpoints_are_exact(self):
+        p = (2.35, 0.08, 100.0)
+        x = rootfinding.certified_ppf(self._pl_cdf, p, jnp.array([0.0, 1.0]), p[1], p[2])
+        assert x[0] == p[1] and x[1] == p[2]
+
+    def test_no_bracket_is_nan_not_a_clipped_value(self):
+        x = rootfinding.certified_ppf(
+            lambda x, p: self._exp_cdf(x, p), 1.0, jnp.array([-0.1, 1.1]), 0.0, 100.0
+        )
+        assert jnp.all(jnp.isnan(x))
+
+    def test_nonconvergence_is_nan(self):
+        x = rootfinding.certified_ppf(
+            lambda x, p: self._exp_cdf(x, p), 1.0, jnp.array([0.37]), 0.0, 100.0,
+            max_iter=2,
+        )
+        assert jnp.isnan(x[0])
+
+    def test_derivative_wrt_u_matches_closed_form(self):
+        lam = 1.3
+        u = jnp.array([1e-6, 0.4, 0.999])
+        ad = jax.vmap(jax.grad(lambda ui: rootfinding.certified_ppf(
+            lambda x, p: self._exp_cdf(x, p), lam, ui, 0.0, 100.0, atol=1e-300)))(u)
+        assert jnp.allclose(ad, 1.0 / (lam * (1.0 - u)), rtol=1e-12, atol=0.0)
+
+    def test_derivative_wrt_power_law_slope_matches_high_precision(self):
+        """d x / d alpha against a 50-digit reference.
+
+        Near u -> 0 or 1, dF/dalpha is O(min(u, 1-u)) and is computed as a
+        difference of O(1) terms, so the attainable relative accuracy in float64
+        is ~eps / min(u, 1-u) for ANY float64 formula (closed form included).
         """
-        scale = 2.0e33
-        u = jnp.array([0.1, 0.5, 0.9])
-        ppf = rootfinding.newton_ppf(
-            u,
-            lambda x: self._exp_cdf(x, 1.0 / scale),
-            x0=jnp.full_like(u, scale),
-            lo=0.0,
-            hi=100.0 * scale,
-        )
-        assert jnp.allclose(ppf, self._exp_ppf_true(u, 1.0 / scale), rtol=1e-6)
+        mp = pytest.importorskip("mpmath")
+        mp.mp.dps = 50
+        alpha0, a, b = 2.35, 0.08, 100.0
+        u = [1e-6, 0.2, 0.5, 0.95, 1 - 1e-9]
 
-    def test_result_is_invariant_under_rescaling_x(self):
+        def ref(ui):
+            ua, am, bm = mp.mpf(ui), mp.mpf(a), mp.mpf(b)
+            f = lambda al: (am ** (1 - al) + ua * (bm ** (1 - al) - am ** (1 - al))) ** (  # noqa: E731
+                1 / (1 - al)
+            )
+            return float(mp.diff(f, mp.mpf(alpha0)))
+
+        exact = jnp.array([ref(ui) for ui in u])
+        uj = jnp.array(u)
+
+        def solve(alpha):
+            return rootfinding.certified_ppf(self._pl_cdf, (alpha, a, b), uj, a, b)
+
+        ad = jax.jacfwd(solve)(alpha0)
+        eps = jnp.finfo(jnp.float64).eps
+        bound = 8 * eps * (1.0 + 1.0 / jnp.minimum(uj, 1.0 - uj))
+        assert jnp.all(jnp.abs(ad / exact - 1.0) <= bound), (ad / exact - 1.0, bound)
+        ad_rev = jax.grad(lambda al: jnp.sum(solve(al)))(alpha0)
+        assert jnp.allclose(ad_rev, jnp.sum(ad), rtol=1e-13)
+
+    def test_derivative_wrt_support_bound_in_cdf(self):
+        """d x / d m_min enters through F (lo/hi are search bounds only)."""
+        u = jnp.array([0.1, 0.5, 0.9])
+
+        def solve(a):
+            p = (2.35, a, 100.0)
+            return rootfinding.certified_ppf(self._pl_cdf, p, u, a, 100.0)
+
+        ad = jax.jacfwd(solve)(0.08)
+        exact = jax.jacfwd(lambda a: self._pl_ppf(u, (2.35, a, 100.0)))(0.08)
+        assert jnp.allclose(ad, exact, rtol=1e-10)
+
+    def test_second_derivative_wrt_u(self):
+        lam = 0.9
+        f = lambda ui: rootfinding.certified_ppf(  # noqa: E731
+            lambda x, p: self._exp_cdf(x, p), lam, ui, 0.0, 100.0, atol=1e-300)
+        d2 = jax.grad(jax.grad(f))(0.3)
+        assert jnp.allclose(d2, 1.0 / (lam * (1.0 - 0.3) ** 2), rtol=1e-10)
+
+    def test_invariant_under_rescaling_x(self):
         u = jnp.linspace(0.05, 0.95, 19)
 
         def solve(scale):
-            return (
-                rootfinding.newton_ppf(
-                    u,
-                    lambda x: self._exp_cdf(x, 1.7 / scale),
-                    x0=jnp.full_like(u, scale),
-                    lo=0.0,
-                    hi=100.0 * scale,
-                )
-                / scale
-            )
+            return rootfinding.certified_ppf(
+                lambda x, p: self._exp_cdf(x, p), 1.7 / scale, u, 0.0, 100.0 * scale,
+                atol=1e-300 * scale,
+            ) / scale
 
-        assert jnp.allclose(solve(1.0), solve(2.0e33), rtol=1e-12, atol=0.0)
+        assert jnp.allclose(solve(1.0), solve(2.0e33), rtol=1e-14, atol=0.0)
 
-    def test_jit_vmap_compatible(self):
-        """newton_ppf should compose with jit (vectorized over u)."""
-        lam = 2.3
+    def test_jit_and_explicit_pdf(self):
+        lam = 0.8
+        u = jnp.linspace(0.05, 0.95, 40)
 
         @jax.jit
         def solve(u):
-            return rootfinding.newton_ppf(
-                u,
-                lambda x: self._exp_cdf(x, lam),
-                x0=jnp.ones_like(u),
-                lo=0.0,
-                hi=100.0,
+            return rootfinding.certified_ppf(
+                lambda x, p: self._exp_cdf(x, p), lam, u, 0.0, 200.0,
+                pdf=lambda x, p: p * jnp.exp(-p * x), atol=1e-300,
             )
 
-        u = jnp.linspace(0.05, 0.95, 50)
-        ppf = solve(u)
-        assert jnp.allclose(ppf, self._exp_ppf_true(u, lam), atol=1e-6)
-
-    def test_differentiable_wrt_u(self):
-        """d(PPF)/du via jax.grad should match finite differences (~1e-6).
-
-        Analytic: d/du [-ln(1-u)/lam] = 1 / (lam * (1 - u)).
-        """
-        lam = 1.3
-        u0 = 0.4
-
-        def solve(u):
-            return rootfinding.newton_ppf(
-                u,
-                lambda x: self._exp_cdf(x, lam),
-                x0=1.0,
-                lo=0.0,
-                hi=100.0,
-            )
-
-        ad = jax.grad(solve)(u0)
-        eps = 1e-6
-        fd = (solve(u0 + eps) - solve(u0 - eps)) / (2 * eps)
-        analytic = 1.0 / (lam * (1.0 - u0))
-        assert jnp.allclose(ad, fd, atol=1e-5, rtol=1e-5)
-        assert jnp.allclose(ad, analytic, atol=1e-5, rtol=1e-5)
-
-    def test_differentiable_wrt_param(self):
-        """d(PPF)/d(lam) via jax.grad should match finite differences (~1e-6).
-
-        Analytic: d/dlam [-ln(1-u)/lam] = ln(1-u)/lam**2 = -PPF/lam.
-        """
-        u0 = 0.6
-        lam0 = 1.9
-
-        def solve(lam):
-            return rootfinding.newton_ppf(
-                jnp.asarray(u0),
-                lambda x: self._exp_cdf(x, lam),
-                x0=1.0,
-                lo=0.0,
-                hi=100.0,
-            )
-
-        ad = jax.grad(solve)(lam0)
-        eps = 1e-6
-        fd = (solve(lam0 + eps) - solve(lam0 - eps)) / (2 * eps)
-        analytic = jnp.log1p(-u0) / lam0**2
-        assert jnp.allclose(ad, fd, atol=1e-5, rtol=1e-5)
-        assert jnp.allclose(ad, analytic, atol=1e-5, rtol=1e-5)
-
-    def test_explicit_pdf_path(self):
-        """Passing an explicit pdf (CDF derivative) should also converge."""
-        lam = 0.8
-        u = jnp.linspace(0.05, 0.95, 40)
-        ppf = rootfinding.newton_ppf(
-            u,
-            lambda x: self._exp_cdf(x, lam),
-            x0=jnp.ones_like(u),
-            lo=0.0,
-            hi=200.0,
-            pdf=lambda x: lam * jnp.exp(-lam * x),
-        )
-        assert jnp.allclose(ppf, self._exp_ppf_true(u, lam), atol=1e-6)
+        assert jnp.allclose(solve(u), -jnp.log1p(-u) / lam, rtol=1e-14)
 
 
 class TestTrapz:

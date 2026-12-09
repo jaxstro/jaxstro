@@ -13,7 +13,7 @@ is wrong (silent zero gradient, blocked gradient, sign error, ...).
 Some primitives already carry FD-vs-AD checks in their own test modules
 (``test_integration_parity.py`` for ``cumulative_trapz``, ``test_sampling.py``
 for ``inverse_cdf_draw``, ``test_quadrature.py`` for ``hermite_coefficients``,
-``test_numerics.py`` for ``newton_ppf``). This module FILLS THE GAPS so the
+``test_numerics.py`` for ``certified_ppf``). This module FILLS THE GAPS so the
 coverage across the differentiable surface is complete, and centralizes the
 FD helper + x64 guard.
 
@@ -614,7 +614,7 @@ class TestIntegrationGradChecks:
 
 
 # =============================================================================
-# rootfinding  (bisect, newton; newton_ppf already covered in test_numerics)
+# rootfinding  (bisect, newton; certified_ppf already covered in test_numerics)
 # =============================================================================
 class TestRootfindingGradChecks:
     def test_safeguarded_solver_declares_value_first_ad_contract(self):
