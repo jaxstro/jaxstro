@@ -175,3 +175,21 @@ class TestStratifiedUniform:
             assert "n" in str(exc)
         else:
             raise AssertionError("expected ValueError")
+
+
+def test_vmapped_inverse_cdf_draw_keeps_one_table():
+    """Regression (2026-12-09 OOM): under vmap over draws the table must stay
+    unbatched. The old validity mask made the weights and CDF per-draw arrays:
+    16.6 GB of temporaries for 1e6 draws on a 1000-point grid."""
+    import jax
+    import jax.numpy as jnp
+
+    from jaxstro.numerics.sampling import inverse_cdf_draw
+
+    n_draw, n_grid = 100_000, 1000
+    g = jnp.linspace(0.0, 1.0, n_grid)
+    w = g**2
+    u = jnp.linspace(0.0, 1.0, n_draw)
+    fn = jax.jit(jax.vmap(lambda uu: inverse_cdf_draw(w, g, uu)))
+    temp = fn.lower(u).compile().memory_analysis().temp_size_in_bytes
+    assert temp < 64 * n_draw * 8  # O(draws), not O(draws * grid)

@@ -66,17 +66,20 @@ def inverse_cdf_draw_checked(
     cell = 0.5 * (weight[1:] + weight[:-1]) * h
     cdf = jnp.concatenate([jnp.zeros(1, dtype=cell.dtype), jnp.cumsum(cell)])
     total = cdf[-1]
-    valid = (
+    # Table validity does not depend on ``unif``: keeping it separate keeps the
+    # weight and CDF arrays unbatched under ``vmap`` over draws (one table, not one
+    # copy per draw: 4e6 draws on a 1000-point grid would otherwise hold 32 GB).
+    table_valid = (
         jnp.isfinite(total)
         & (total > 0.0)
         & jnp.all(weight >= 0.0)
         & jnp.all(h > 0.0)
-        & (unif >= 0.0)
-        & (unif <= 1.0)
     )
+    unif_valid = (unif >= 0.0) & (unif <= 1.0)
+    valid = table_valid & unif_valid
     # An invalid table is replaced by a uniform density so that a computed-then-
     # masked lane stays finite in value and gradient.
-    w = jnp.where(valid, weight, 1.0)
+    w = jnp.where(table_valid, weight, 1.0)
     cell = 0.5 * (w[1:] + w[:-1]) * h
     cdf = jnp.concatenate([jnp.zeros(1, dtype=cell.dtype), jnp.cumsum(cell)])
     target = jnp.where(valid, unif, 0.5) * cdf[-1]

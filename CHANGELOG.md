@@ -13,6 +13,7 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
 
 ### Changed (breaking, pre-release)
 
+- `inverse_cdf_draw`: table validity is now separate from draw validity, so under `vmap` over draws the weight and CDF arrays stay a single table. Before, the compiled temporaries grew as draws × grid (16.6 GB for 10^6 draws on a 1000-point grid); now 25 MB.
 - **`newton_ppf` removed; replaced by `certified_ppf(cdf, params, u, lo, hi)`.** The old
   solver ran a fixed 20-30 Newton steps with a clip to the support and a density floor,
   had no convergence test, and differentiated the unrolled iteration. `certified_ppf`
