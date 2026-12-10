@@ -33,6 +33,12 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
 
 ### Added
 
+- `jaxstro.quad.sobol_integer_points(level, dimension, *, bits)` and
+  `jaxstro.quad.scramble_integers(points, *, method, key, bits)` are now public: the
+  exact Joe-Kuo integer prefix and one reproducible randomization (digital shift, LMS,
+  Owen), for callers that need the points themselves rather than an integral
+  (progenax's probe nets now use them instead of a private copy).
+
 - **`jaxstro.numerics.gradient_estimators`.** `categorical_label_surrogate` and
   `bernoulli_label_surrogate` give unbiased first derivatives of an expectation over
   independent discrete labels (binary/single, population component) for any
