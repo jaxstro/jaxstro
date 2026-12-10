@@ -1270,9 +1270,9 @@ def test_certified_ppf_ftol_stops_at_cdf_precision():
     u = jnp.linspace(0.05, 0.99, 50)
     exact = -jnp.log1p(-u) / k
     x = rootfinding.certified_ppf(cdf, k, u, 0.0, 40.0, pdf=pdf, ftol=8 * eps)
-    # noise 3 eps + stop 8 eps u + ~2 eps rounding of 1 - exp(-kx) itself
-    bound = (5 * eps + 8 * eps * u) / pdf(exact, k) + 4 * eps * exact
-    assert bool(jnp.all(jnp.abs(x - exact) <= bound))
+    # In CDF units: noise 3 eps + stop 8 eps u + rounding of 1 - exp(-kx) and of
+    # the reference; measured max 11.8 eps.
+    assert bool(jnp.all(jnp.abs(x - exact) * pdf(exact, k) <= 16 * eps))
     res = rootfinding._ppf_rtsafe(
         lambda x: cdf(x, k) - u[-1], lambda x: pdf(x, k), exact[-1] * 1.01,
         0.0, 40.0, atol=0.0, rtol=4 * eps, max_iter=200, ftol=8 * eps, target=u[-1],
