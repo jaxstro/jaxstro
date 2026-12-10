@@ -950,7 +950,9 @@ class PPFSolveResult(NamedTuple):
     n_iter: Array
 
 
-def _ppf_rtsafe(g, dg, x0, lo, hi, *, atol, rtol, max_iter, ftol=0.0, target=1.0):
+def _ppf_rtsafe(
+    g, dg, x0, lo, hi, *, atol, rtol, max_iter, ftol=0.0, target=1.0, g_ends=None
+):
     """Bracketed Newton-bisection (Press et al. ``rtsafe``) for an increasing ``g``.
 
     Newton is taken when it stays inside the bracket and at least halves the
@@ -960,9 +962,9 @@ def _ppf_rtsafe(g, dg, x0, lo, hi, *, atol, rtol, max_iter, ftol=0.0, target=1.0
     evaluation accuracy, ``|g(x)| <= ftol*|target|``. The primal is not differentiated (the
     derivative is supplied by the implicit-function rule of ``certified_ppf``),
     so a ``while_loop`` is used and the iteration stops as soon as it converges.
+    ``g_ends = (g(lo), g(hi))`` skips those two evaluations when they are known.
     """
-    g_lo = g(lo)
-    g_hi = g(hi)
+    g_lo, g_hi = (g(lo), g(hi)) if g_ends is None else g_ends
     exact_lo = g_lo == 0.0
     exact_hi = g_hi == 0.0
     bracketed = (g_lo < 0.0) & (g_hi > 0.0)
@@ -1025,6 +1027,7 @@ def certified_ppf(
     rtol: Optional[float] = None,
     max_iter: int = 200,
     ftol: float = 0.0,
+    exact_support: bool = False,
 ) -> Float[Array, "..."]:
     r"""Inverse CDF ``x = F^{-1}(u; params)`` with a certified root and exact derivative.
 
@@ -1072,6 +1075,11 @@ def certified_ppf(
         the CDF can determine it, and asking for more (a step below
         ``rtol |x|`` when ``u / (x f(x)) >> 1``) only bisects the rounding noise
         of the CDF. Default 0 (stop on the step alone).
+    exact_support : bool, optional
+        ``cdf(lo) = 0`` and ``cdf(hi) = 1`` hold exactly by construction (static).
+        The two end evaluations that establish the bracket are then skipped:
+        worthwhile when one ``cdf`` evaluation is costly (a quadrature). The
+        result is still NaN for ``u`` outside ``[0, 1]``. Default False.
     """
     u = jnp.asarray(u, dtype=jnp.result_type(u, 0.0))
     dtype = u.dtype
@@ -1097,6 +1105,7 @@ def certified_ppf(
                 lambda x: pdf_fn(x, p),
                 x0i, loi, hii, atol=atol, rtol=rtol_v, max_iter=max_iter,
                 ftol=ftol, target=ui,
+                g_ends=(-ui, 1.0 - ui) if exact_support else None,
             )
             dens = pdf_fn(res.root, p)
             ok = res.converged & jnp.isfinite(dens) & (dens > 0.0)

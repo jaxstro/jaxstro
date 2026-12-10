@@ -1278,3 +1278,30 @@ def test_certified_ppf_ftol_stops_at_cdf_precision():
         0.0, 40.0, atol=0.0, rtol=4 * eps, max_iter=200, ftol=8 * eps, target=u[-1],
     )
     assert bool(res.converged) and int(res.n_iter) <= 6
+
+
+def test_certified_ppf_exact_support_skips_end_evaluations():
+    """With exact_support the bracket comes from F(lo) = 0, F(hi) = 1: same roots
+    and derivatives as the evaluated bracket, two fewer CDF calls, NaN outside."""
+    calls = []
+
+    def cdf(x, k):
+        jax.debug.callback(lambda: calls.append(1))
+        return jnp.sin(0.5 * jnp.pi * x) ** k
+
+    u = jnp.asarray([1e-3, 0.3, 0.9, 1.0])
+    ref = rootfinding.certified_ppf(cdf, 2.0, u, 0.0, 1.0)
+    n_ref = len(calls)
+    calls.clear()
+    got = rootfinding.certified_ppf(cdf, 2.0, u, 0.0, 1.0, exact_support=True)
+    assert bool(jnp.all(got == ref))
+    assert len(calls) < n_ref
+    g_ref = jax.grad(lambda k: rootfinding.certified_ppf(cdf, k, 0.3, 0.0, 1.0))(2.0)
+    g_got = jax.grad(
+        lambda k: rootfinding.certified_ppf(cdf, k, 0.3, 0.0, 1.0, exact_support=True)
+    )(2.0)
+    assert float(g_got) == float(g_ref)
+    bad = rootfinding.certified_ppf(
+        cdf, 2.0, jnp.asarray([-0.1, 1.1]), 0.0, 1.0, exact_support=True
+    )
+    assert bool(jnp.all(jnp.isnan(bad)))
