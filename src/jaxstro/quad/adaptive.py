@@ -1,5 +1,6 @@
 """Public one-dimensional adaptive quadrature evaluator."""
 
+import dataclasses
 from collections.abc import Callable
 from typing import Any
 
@@ -21,7 +22,7 @@ from ._adaptive import (
     validate_adaptive_capacities,
 )
 from ._gk import gauss_kronrod_data, gauss_kronrod_estimate_values
-from ._integrand import payload_dtype
+from ._integrand import lift_closure, payload_dtype
 from ._quantity import normalize_call, quantity_mode, restore_result
 from ._replay import (
     GlobalReplayEvidence,
@@ -120,20 +121,17 @@ def _fail_closed_value(result: QuadResult) -> QuadResult:
     return result._replace(value=value)
 
 
-def _solve_raw(
-    config: IntegrateConfig,
-    domain: Domain,
-    args,
-    epsabs,
-    epsrel,
-) -> PrimalSolve:
-    """Run the sole raw primal adaptive engine and retain replay evidence."""
-    fun = config.fun
+def _validate_inputs(config: IntegrateConfig, domain: Domain, epsabs, epsrel):
+    """Check the static inputs without tracing the integrand.
+
+    Returns ``(initial_regions, node_cost, absolute_tolerance, relative_tolerance,
+    dtype)``; ``node_cost`` is ``None`` for the tanh-sinh and Romberg rules, whose
+    node count comes from their rule data.
+    """
     method = config.method
     selected_measure = config.measure
     max_evaluations = config.max_evaluations
     max_regions = config.max_regions
-    error_norm = config.error_norm
     if not isinstance(
         method,
         (
@@ -208,6 +206,38 @@ def _solve_raw(
             tanh_sinh=isinstance(method, RombergTanhSinh),
             dtype=dtype,
         )
+    elif isinstance(method, AdaptiveTanhSinh):
+        validate_adaptive_capacities(
+            node_cost=tanh_sinh_pair_data(method, dtype=dtype).nodes.shape[0],
+            max_evaluations=max_evaluations,
+            max_regions=max_regions,
+            initial_regions=initial_regions,
+        )
+    return initial_regions, node_cost, absolute_tolerance, relative_tolerance, dtype
+
+
+def _solve_raw(
+    config: IntegrateConfig,
+    domain: Domain,
+    args,
+    epsabs,
+    epsrel,
+) -> PrimalSolve:
+    """Run the sole raw primal adaptive engine and retain replay evidence."""
+    fun = config.fun
+    method = config.method
+    selected_measure = config.measure
+    max_evaluations = config.max_evaluations
+    max_regions = config.max_regions
+    error_norm = config.error_norm
+    (
+        initial_regions,
+        node_cost,
+        absolute_tolerance,
+        relative_tolerance,
+        dtype,
+    ) = _validate_inputs(config, domain, epsabs, epsrel)
+    if isinstance(method, (Romberg, RombergTanhSinh)):
         inferred_zero = infer_payload_zero(
             fun,
             args=args,
@@ -335,12 +365,6 @@ def _solve_raw(
         rule_weights = tanh_sinh_pair.high_weights
         node_cost = rule_nodes.shape[0]
         error_kind = ErrorKind.REFINEMENT_DIFFERENCE
-        validate_adaptive_capacities(
-            node_cost=node_cost,
-            max_evaluations=max_evaluations,
-            max_regions=max_regions,
-            initial_regions=initial_regions,
-        )
 
         def reduce_values(values):
             return tanh_sinh_estimate_values(values, tanh_sinh_pair)
@@ -488,6 +512,11 @@ def integrate(
         max_regions=max_regions,
         error_norm=error_norm,
     )
+    if gradient == "replay":
+        # Invalid static input raises before the integrand is traced.
+        _validate_inputs(config, domain, epsabs, epsrel)
+        fun, args = lift_closure(fun, args, jnp.zeros((1,), dtype=float))
+        config = dataclasses.replace(config, fun=fun)
     if gradient == "stop":
         solve = _solve_raw(config, domain, args, epsabs, epsrel)
         result = jax.tree.map(jax.lax.stop_gradient, solve.result)

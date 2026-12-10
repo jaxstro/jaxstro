@@ -74,8 +74,10 @@ supported semi-infinite domain, and explicit floating or complex `args` leaves
 are differentiable. Breakpoint motion, method and measure configuration,
 `epsabs`, `epsrel`, capacities, error norms, payload shape, refinement
 decisions, statuses, error estimates, and work records are static or stopped.
-A parameter to be differentiated must be passed through `args` or a supported
-bound; hiding it in the integrand closure is unsupported.
+A traced parameter the integrand captures in its closure is lifted into an
+explicit argument (`jax.closure_convert`) on the replay path, so it is
+differentiated exactly as if passed through `args` (before 2026-12-10 it got a
+silent zero derivative under `jit(grad(jit(f)))`).
 
 Supported rule declarations:
 

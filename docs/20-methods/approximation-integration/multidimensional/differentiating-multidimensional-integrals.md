@@ -103,8 +103,9 @@ result.
 
 :::{warning}
 Higher derivatives are unsupported. A coincident axis produces invalid replay
-evidence, and a parameter captured only in a Python closure is not a supported
-live derivative input.
+evidence. A traced parameter captured in the integrand's Python closure is
+lifted into an explicit argument (`jax.closure_convert`) and differentiated like
+one passed through `args`.
 :::
 
 ## Audit recipe

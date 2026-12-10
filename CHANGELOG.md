@@ -125,6 +125,15 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
 
 ### Fixed
 
+- **Derivatives through values an integrand closes over** — the replay rules of
+  `quad.integrate` (one-dimensional adaptive and multidimensional) take the integrand as
+  a static argument, so a traced parameter captured in its closure, rather than passed
+  in `args`, got no tangent: under `jit(grad(jit(f)))` the derivative was an exact 0.0,
+  and `grad(jit(f))` raised. On the replay path the integrand is now closure-converted
+  (`jax.closure_convert`) and the captured values travel as explicit arguments, so
+  d/dp of int_0^1 exp(p x) dx matches the closed form to 1e-12 under grad, jit, nested
+  jit and jacfwd, and equals the `args` form to 1e-14 (likewise in 2-D by adaptive
+  cubature, 1e-9). Static input checks now run before the integrand is traced.
 - **B-spline derivatives on the domain edges** — `bspline_basis`, `bspline_eval` and
   `bspline_eval_deboor` clipped `x` to the knot domain and replaced the basis at the upper
   edge by a constant. Exactly on the lower edge the first derivative with respect to `x` was

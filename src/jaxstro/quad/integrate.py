@@ -5,6 +5,7 @@ import jax
 import jax.numpy as jnp
 
 from ._cubature import genz_malik_data, validate_cubature_capacity
+from ._integrand import lift_closure
 from ._multidim_replay import (
     MultidimConfig,
     MultidimPrimalSolve,
@@ -386,6 +387,12 @@ def _integrate_hyperrectangle(fun, domain, **kwargs):
     if kwargs["gradient"] not in ("replay", "stop"):
         raise ValueError('gradient must be "replay" or "stop"')
     if kwargs["gradient"] == "replay":
+        fun, args = lift_closure(
+            fun,
+            kwargs["args"],
+            jnp.zeros((1, jnp.shape(domain.lower)[-1]), dtype=float),
+        )
+        kwargs = {**kwargs, "args": args}
         config = MultidimConfig(
             fun=fun,
             method=method,

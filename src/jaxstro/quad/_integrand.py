@@ -37,6 +37,41 @@ def call_integrand(fun: Callable, nodes, args: Any, has_args: bool):
     return fun(nodes, args) if has_args else fun(nodes)
 
 
+def lift_closure(fun: Callable, args: Any, example_nodes) -> tuple[Callable, Any]:
+    """Pass every traced value that ``fun`` closes over as an explicit argument.
+
+    The replay derivative rules take the integrand as a static argument, so a traced
+    value captured in its closure (rather than passed in ``args``) would get no
+    tangent there: under ``jit(grad(jit(f)))`` the derivative was an exact, silent
+    zero. ``jax.closure_convert`` finds those values; they are appended to ``args``
+    and substituted back at every call. Closure conversion is specialised to one
+    node shape and the engines call the integrand at several, so each call converts
+    again at its own shape and matches the values found by identity. Returns
+    ``(fun, args)`` unchanged when nothing traced is captured.
+    """
+    has_args = has_explicit_args(args)
+
+    def call(nodes, user_args):
+        return call_integrand(fun, nodes, user_args, has_args)
+
+    _, captured = jax.closure_convert(call, example_nodes, args)
+    if not captured:
+        return fun, args
+    position = {id(value): i for i, value in enumerate(captured)}
+
+    def explicit(nodes, packed):
+        user_args, values = packed
+        converted, found = jax.closure_convert(call, nodes, user_args)
+        if any(id(value) not in position for value in found):
+            raise TypeError(
+                "the integrand captured a traced value that is not visible at its "
+                "first trace; pass it through args"
+            )
+        return converted(nodes, user_args, *(values[position[id(v)]] for v in found))
+
+    return explicit, (args, tuple(captured))
+
+
 def validate_node_values(values, node_count: int, *, context: str):
     if isinstance(values, Quantity):
         raise TypeError(_QUANTITY_ACTIVATION_MESSAGE)
