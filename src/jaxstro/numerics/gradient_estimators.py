@@ -158,7 +158,8 @@ def rqmc_expectation(
         level: ``2^level`` realizations per replicate.
         replicates: Number of independent scramblings ``R`` (at least 2).
         scramble: A ``jaxstro.quad`` scramble; default ``LinearMatrixScramble()``.
-        batch_size: Optional ``jax.lax.map`` batch size over realizations.
+        batch_size: Realizations evaluated together (``vmap``); must divide
+            ``2^level``. Default: all of them. Outputs are summed batch by batch.
 
     Returns:
         :class:`ExpectationEstimate` of the pytree returned by ``fun``.
@@ -176,6 +177,11 @@ def rqmc_expectation(
     scale = jnp.asarray(2.0**bits, dtype=dtype)
     n_points = 2**level
 
+    batch = n_points if batch_size is None else int(batch_size)
+    if batch < 1 or n_points % batch:
+        raise ValueError("batch_size must divide 2**level")
+    shapes = jax.eval_shape(fun, jax.ShapeDtypeStruct((dimension,), dtype))
+
     def one_replicate(r):
         k = jax.random.fold_in(key, r)
         k_scr, k_pad = jax.random.split(k)
@@ -185,8 +191,16 @@ def rqmc_expectation(
             u = jnp.concatenate(
                 [u, jax.random.uniform(k_pad, (n_points, pad_dim), dtype=dtype)], axis=1
             )
-        out = jax.lax.map(fun, u, batch_size=batch_size)
-        return jax.tree.map(lambda x: jnp.mean(x, axis=0), out)
+
+        # Running sum over batches of realizations: memory holds one batch of
+        # outputs, not all 2^level of them.
+        def body(total, u_batch):
+            out = jax.vmap(fun)(u_batch)
+            return jax.tree.map(lambda a, b: a + jnp.sum(b, axis=0), total, out), None
+
+        zero = jax.tree.map(lambda s: jnp.zeros(s.shape, s.dtype), shapes)
+        total, _ = jax.lax.scan(body, zero, u.reshape(n_points // batch, batch, dimension))
+        return jax.tree.map(lambda x: x / n_points, total)
 
     reps = jax.lax.map(one_replicate, jnp.arange(replicates, dtype=jnp.uint32))
     return _replicate_summary(reps)
