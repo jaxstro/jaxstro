@@ -132,6 +132,7 @@
   "50-api/physical-representations/quantity.md": "/quantity",
   "50-api/physical-representations/units.md": "/units",
   "50-api/randomness/distributions.md": "/distributions-1",
+  "50-api/randomness/gradient_estimators.md": "/gradient-estimators",
   "50-api/randomness/random.md": "/random-1",
   "50-api/randomness/rng.md": "/rng",
   "50-api/randomness/sampling.md": "/sampling-1",

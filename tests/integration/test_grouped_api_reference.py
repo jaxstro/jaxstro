@@ -35,6 +35,7 @@ API_OWNERS = {
     "linear-structure/operators.md": "jaxstro.numerics.operators",
     "linear-structure/special.md": "jaxstro.numerics.special",
     "randomness/distributions.md": "jaxstro.numerics.distributions",
+    "randomness/gradient_estimators.md": "jaxstro.numerics.gradient_estimators",
     "randomness/rng.md": "jaxstro.numerics.rng",
     "randomness/random.md": "jaxstro.numerics.random",
     "randomness/sampling.md": "jaxstro.numerics.sampling",
@@ -303,7 +304,8 @@ def test_generated_manifest_counts_the_current_api_surface() -> None:
     routes = json.loads((DOCS / "route-manifest.json").read_text(encoding="utf-8"))
 
     # + composition (2026-09-23, hydrax F13), + registry (2026-10-02),
-    # + lagrangian_remap (2026-10-03), + hermite_grid & block_tridiagonal (2026-12-07)
-    assert len(API_OWNERS) == 43
+    # + lagrangian_remap (2026-10-03), + hermite_grid & block_tridiagonal (2026-12-07),
+    # + gradient_estimators (2026-12-09)
+    assert len(API_OWNERS) == 44
     assert "jaxstro.quad" in API_OWNERS.values()
     assert all(f"50-api/{page}" in routes for page in API_OWNERS)

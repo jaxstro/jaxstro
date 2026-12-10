@@ -19,6 +19,8 @@ compensated
     Compensated summation (Neumaier) and related helpers.
 distributions
     Generic logpdf, CDF, and inverse-CDF kernels.
+gradient_estimators
+    Unbiased gradients of expectations over discrete labels (measure-valued).
 grids
     Grid construction and conservative binning helpers.
 hermite_grid
@@ -70,6 +72,7 @@ from . import (
     checks,
     compensated,
     distributions,
+    gradient_estimators,
     grids,
     hermite_grid,
     interpolation,
@@ -97,6 +100,7 @@ __all__ = [
     "checks",
     "compensated",
     "distributions",
+    "gradient_estimators",
     "grids",
     "hermite_grid",
     "interpolation",

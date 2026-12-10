@@ -32,6 +32,13 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
 
 ### Added
 
+- **`jaxstro.numerics.gradient_estimators`.** `categorical_label_surrogate` and
+  `bernoulli_label_surrogate` give unbiased first derivatives of an expectation over
+  independent discrete labels (binary/single, population component) for any
+  observable, by single-label replacement (the measure-valued derivative of the
+  categorical law). Optional uniform `probes` subsample the replacement sum without
+  bias. Checked exactly by enumeration of all labelings (`1e-12`).
+
 - **Registry provenance enforcement.** `resolve()` now hashes a held PDF against the
   record's `pdf_sha256` (`pdf_status` `"hash-mismatch"` on disagreement; `strict=True`
   raises on a missing or mismatched PDF; no library given stays `"not-searched"`, so

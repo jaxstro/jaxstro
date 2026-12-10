@@ -224,6 +224,7 @@ project:
         - title: Randomness
           children:
             - file: 50-api/randomness/distributions.md
+            - file: 50-api/randomness/gradient_estimators.md
             - file: 50-api/randomness/rng.md
             - file: 50-api/randomness/random.md
             - file: 50-api/randomness/sampling.md
