@@ -332,4 +332,17 @@ def tanh_sinh_rule_data(
     )
 
 
-__all__ = ["tanh_sinh_rule_data", "tanh_sinh_rule_point_count"]
+def tanh_sinh_nodes(level: int):
+    """Return the nested tanh-sinh rule of ``level`` on ``(-1, 1)``.
+
+    The nodes of ``level - 1`` are a subset of those of ``level``, so the
+    difference of the two sums on one set of function values is the rule's own
+    error estimate.
+    """
+    from .rules import TanhSinhRule
+
+    data = tanh_sinh_rule_data(TanhSinhRule(level))
+    return data.nodes, data.weights
+
+
+__all__ = ["tanh_sinh_nodes", "tanh_sinh_rule_data", "tanh_sinh_rule_point_count"]

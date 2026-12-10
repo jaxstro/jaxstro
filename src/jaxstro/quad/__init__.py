@@ -5,6 +5,7 @@ from ._hermite import gauss_hermite_nodes, hermite_coefficients, hermite_e_basis
 from ._recurrence import gauss_laguerre_nodes, gauss_legendre_nodes
 from ._scramble import scramble_integers
 from ._sobol import sobol_integer_points
+from ._tanh_sinh import tanh_sinh_nodes
 from .coordinates import Axis, CoordinatePoint
 from .cubature import AdaptiveCubature, GenzMalik
 from .domains import (
@@ -123,6 +124,7 @@ __all__ = [
     "StandardNormalMeasure",
     "Smolyak",
     "TanhSinhRule",
+    "tanh_sinh_nodes",
     "TensorProduct",
     "WeightedMeasure",
     "error_norm",

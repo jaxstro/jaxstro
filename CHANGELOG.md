@@ -39,6 +39,12 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
   Owen), for callers that need the points themselves rather than an integral
   (progenax's probe nets now use them instead of a private copy).
 
+- `jaxstro.quad.tanh_sinh_nodes(level)` returns the fixed tanh-sinh rule of a level on
+  (-1, 1). The nodes of `level - 1` are a subset of those of `level`, so one set of
+  function values gives both sums and their difference is the rule's error estimate
+  (progenax's Eddington DFs certify their quadrature error this way). Level 5
+  integrates sqrt(1 - x^2) to pi/2 within 1e-14.
+
 - **`jaxstro.numerics.gradient_estimators`.** `categorical_label_surrogate` and
   `bernoulli_label_surrogate` give unbiased first derivatives of an expectation over
   independent discrete labels (binary/single, population component) for any

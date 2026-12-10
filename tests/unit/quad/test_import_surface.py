@@ -21,6 +21,7 @@ def test_fixed_helper_facade_is_owned_by_quad() -> None:
         "gauss_laguerre_nodes": "jaxstro.quad._recurrence",
         "gauss_hermite_nodes": "jaxstro.quad._hermite",
         "clenshaw_curtis_nodes": "jaxstro.quad._chebyshev",
+        "tanh_sinh_nodes": "jaxstro.quad._tanh_sinh",
         "hermite_e_basis": "jaxstro.quad._hermite",
         "hermite_coefficients": "jaxstro.quad._hermite",
     }
@@ -52,3 +53,15 @@ def test_a2_method_configurations_are_canonical_public_exports() -> None:
 
 def test_integrate_is_owned_by_the_family_dispatch_facade() -> None:
     assert jaxstro.quad.integrate.__module__ == "jaxstro.quad.integrate"
+
+
+def test_tanh_sinh_nodes_are_nested_and_integrate_exactly() -> None:
+    import numpy as np
+
+    fine_x, fine_w = jaxstro.quad.tanh_sinh_nodes(5)
+    coarse_x, _ = jaxstro.quad.tanh_sinh_nodes(4)
+    fine = np.asarray(fine_x)
+    assert all(np.min(np.abs(fine - x)) == 0.0 for x in np.asarray(coarse_x))
+    # int_{-1}^{1} sqrt(1 - x^2) dx = pi/2 (endpoint branch points)
+    value = float(np.sum(np.asarray(fine_w) * np.sqrt((1 - fine) * (1 + fine))))
+    assert abs(value - np.pi / 2) < 1e-14
