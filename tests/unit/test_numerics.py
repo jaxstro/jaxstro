@@ -1248,3 +1248,33 @@ class TestInterp1dValidation:
         y = jnp.array([0.0, 1.0, 4.0])
         result = jax.jit(lambda xn: interpolation.interp1d(x, y, xn))(jnp.array(0.5))
         assert jnp.allclose(result, 0.5)
+
+
+def test_certified_ppf_ftol_stops_at_cdf_precision():
+    """A CDF with rounding noise above rtol*|x|*pdf: ftol stops at the noise level.
+
+    The perturbed CDF F(x) + 3 eps sin(1e15 x) has a residual floor of ~3 eps;
+    with ftol = 8 eps the solve stops within a few Newton steps and the quantile
+    is within (8 eps u)/f of the exact one; without it, the solver bisects the
+    noise.
+    """
+    eps = float(jnp.finfo(jnp.float64).eps)
+
+    def cdf(x, k):
+        return 1.0 - jnp.exp(-k * x) + 3.0 * eps * jnp.sin(1e15 * x)
+
+    def pdf(x, k):
+        return k * jnp.exp(-k * x)
+
+    k = 2.0
+    u = jnp.linspace(0.05, 0.99, 50)
+    exact = -jnp.log1p(-u) / k
+    x = rootfinding.certified_ppf(cdf, k, u, 0.0, 40.0, pdf=pdf, ftol=8 * eps)
+    # noise 3 eps + stop 8 eps u + ~2 eps rounding of 1 - exp(-kx) itself
+    bound = (5 * eps + 8 * eps * u) / pdf(exact, k) + 4 * eps * exact
+    assert bool(jnp.all(jnp.abs(x - exact) <= bound))
+    res = rootfinding._ppf_rtsafe(
+        lambda x: cdf(x, k) - u[-1], lambda x: pdf(x, k), exact[-1] * 1.01,
+        0.0, 40.0, atol=0.0, rtol=4 * eps, max_iter=200, ftol=8 * eps, target=u[-1],
+    )
+    assert bool(res.converged) and int(res.n_iter) <= 6

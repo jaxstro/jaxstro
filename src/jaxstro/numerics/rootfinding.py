@@ -950,13 +950,14 @@ class PPFSolveResult(NamedTuple):
     n_iter: Array
 
 
-def _ppf_rtsafe(g, dg, x0, lo, hi, *, atol, rtol, max_iter):
+def _ppf_rtsafe(g, dg, x0, lo, hi, *, atol, rtol, max_iter, ftol=0.0, target=1.0):
     """Bracketed Newton-bisection (Press et al. ``rtsafe``) for an increasing ``g``.
 
     Newton is taken when it stays inside the bracket and at least halves the
     previous step; otherwise the bracket is bisected, so the bracket width
-    contracts at least geometrically. Convergence: an exact zero residual, or a
-    step ``|dx| <= atol + rtol*|x|``. The primal is not differentiated (the
+    contracts at least geometrically. Convergence: an exact zero residual, a
+    step ``|dx| <= atol + rtol*|x|``, or a residual within the function's own
+    evaluation accuracy, ``|g(x)| <= ftol*|target|``. The primal is not differentiated (the
     derivative is supplied by the implicit-function rule of ``certified_ppf``),
     so a ``while_loop`` is used and the iteration stops as soon as it converges.
     """
@@ -972,8 +973,9 @@ def _ppf_rtsafe(g, dg, x0, lo, hi, *, atol, rtol, max_iter):
     xl = jnp.where(f_init < 0.0, x_init, lo)
     xh = jnp.where(f_init < 0.0, hi, x_init)
     width = hi - lo
-    done0 = exact_lo | exact_hi | ~bracketed | (f_init == 0.0)
-    conv0 = exact_lo | exact_hi | (bracketed & (f_init == 0.0))
+    hit0 = jnp.abs(f_init) <= ftol * jnp.abs(target)
+    done0 = exact_lo | exact_hi | ~bracketed | hit0
+    conv0 = exact_lo | exact_hi | (bracketed & hit0)
     root0 = jnp.where(exact_lo, lo, jnp.where(exact_hi, hi, x_init))
 
     def cond(state):
@@ -996,7 +998,7 @@ def _ppf_rtsafe(g, dg, x0, lo, hi, *, atol, rtol, max_iter):
         df_new = dg(x_new)
         xl_new = jnp.where(f_new < 0.0, x_new, xl)
         xh_new = jnp.where(f_new < 0.0, xh, x_new)
-        conv_new = step_converged | (f_new == 0.0)
+        conv_new = step_converged | (jnp.abs(f_new) <= ftol * jnp.abs(target))
         return (
             x_new, f_new, df_new, xl_new, xh_new, dx_new, dx, it + 1,
             conv_new | ~jnp.isfinite(f_new), conv_new & jnp.isfinite(f_new),
@@ -1022,6 +1024,7 @@ def certified_ppf(
     atol: float = 0.0,
     rtol: Optional[float] = None,
     max_iter: int = 200,
+    ftol: float = 0.0,
 ) -> Float[Array, "..."]:
     r"""Inverse CDF ``x = F^{-1}(u; params)`` with a certified root and exact derivative.
 
@@ -1063,6 +1066,12 @@ def certified_ppf(
     x0 : array, optional
         Starting point (e.g. a closed-form approximate inverse). Ignored where it
         is not strictly inside the bracket.
+    ftol : float, optional
+        Relative accuracy of ``cdf`` itself. The iteration also stops once
+        ``|cdf(x) - u| <= ftol * u``: the quantile is then determined as well as
+        the CDF can determine it, and asking for more (a step below
+        ``rtol |x|`` when ``u / (x f(x)) >> 1``) only bisects the rounding noise
+        of the CDF. Default 0 (stop on the step alone).
     """
     u = jnp.asarray(u, dtype=jnp.result_type(u, 0.0))
     dtype = u.dtype
@@ -1087,6 +1096,7 @@ def certified_ppf(
                 lambda x: cdf(x, p) - ui,
                 lambda x: pdf_fn(x, p),
                 x0i, loi, hii, atol=atol, rtol=rtol_v, max_iter=max_iter,
+                ftol=ftol, target=ui,
             )
             dens = pdf_fn(res.root, p)
             ok = res.converged & jnp.isfinite(dens) & (dens > 0.0)
