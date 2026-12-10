@@ -26,13 +26,23 @@ sum over objects from ``P`` indices drawn uniformly with replacement, scaled by
 
 from __future__ import annotations
 
-from typing import Callable, Optional
+from typing import Any, Callable, NamedTuple, Optional
 
 import jax
 import jax.numpy as jnp
 from jaxtyping import Array, Float, Int
 
-__all__ = ["bernoulli_label_surrogate", "categorical_label_surrogate"]
+from ..quad._scramble import LinearMatrixScramble, scramble_integers
+from ..quad._sobol import resolve_sobol_bits, sobol_integer_points
+from ..quad._sobol_data import MAX_SOBOL_DIMENSION
+
+__all__ = [
+    "ExpectationEstimate",
+    "bernoulli_label_surrogate",
+    "categorical_label_surrogate",
+    "control_variate_estimate",
+    "rqmc_expectation",
+]
 
 
 def categorical_label_surrogate(
@@ -88,3 +98,144 @@ def bernoulli_label_surrogate(
     return categorical_label_surrogate(
         observable, jnp.stack([1.0 - probs, probs], axis=-1), labels, probes=probes
     )
+
+
+class ExpectationEstimate(NamedTuple):
+    """Mean over independent replicates and its standard error.
+
+    ``mean`` and ``stderr`` have the structure of the estimated quantity;
+    ``replicate_means`` stacks the per-replicate estimates on a leading axis of
+    length ``R``. ``stderr`` is ``std(replicate_means, ddof=1) / sqrt(R)``.
+    """
+
+    mean: Any
+    stderr: Any
+    replicate_means: Any
+
+
+def _replicate_summary(replicate_means):
+    r = jax.tree.leaves(replicate_means)[0].shape[0]
+    mean = jax.tree.map(lambda x: jnp.mean(x, axis=0), replicate_means)
+    stderr = jax.tree.map(
+        lambda x: jnp.std(x, axis=0, ddof=1) / jnp.sqrt(r), replicate_means
+    )
+    return ExpectationEstimate(mean, stderr, replicate_means)
+
+
+def rqmc_expectation(
+    fun: Callable[[Float[Array, "D"]], Any],
+    dimension: int,
+    *,
+    key,
+    level: int,
+    replicates: int = 16,
+    scramble=None,
+    batch_size: Optional[int] = None,
+) -> ExpectationEstimate:
+    """Randomized quasi-Monte Carlo estimate of ``E[fun(U)]``, ``U ~ Uniform[0,1)^D``.
+
+    Each replicate evaluates ``fun`` at the ``2^level`` points of an independently
+    scrambled Sobol net (Joe-Kuo directions; linear matrix scramble plus digital
+    shift by default), so each replicate mean is unbiased and the replicates are
+    independent; the standard error comes from their spread (Owen 1997; L'Ecuyer
+    2018). One point is one whole realization: ``fun`` maps the full uniform vector
+    of a realization to its outputs, so the objects inside a realization stay
+    independent draws and pairwise statistics are unbiased.
+
+    Dimensions above the Joe-Kuo table (``MAX_SOBOL_DIMENSION``) are *padded*: the
+    leading coordinates are scrambled Sobol and the rest independent uniforms
+    (Owen 1998). Each coordinate is still marginally uniform and independent of
+    the others within a point, so the estimate stays unbiased; the QMC gain then
+    comes only from the leading coordinates, which the caller should order by
+    importance.
+
+    Args:
+        fun: Function of one uniform vector ``(D,)`` returning a pytree of arrays.
+            To estimate a gradient, return it from ``fun`` (for example
+            ``jax.value_and_grad`` of a surrogate evaluated at that realization).
+        dimension: ``D``, the number of uniforms one realization consumes.
+        key: JAX key; replicate ``r`` uses ``fold_in(key, r)``.
+        level: ``2^level`` realizations per replicate.
+        replicates: Number of independent scramblings ``R`` (at least 2).
+        scramble: A ``jaxstro.quad`` scramble; default ``LinearMatrixScramble()``.
+        batch_size: Optional ``jax.lax.map`` batch size over realizations.
+
+    Returns:
+        :class:`ExpectationEstimate` of the pytree returned by ``fun``.
+    """
+    if not isinstance(dimension, int) or dimension < 1:
+        raise ValueError("dimension must be a positive integer")
+    if not isinstance(replicates, int) or replicates < 2:
+        raise ValueError("replicates must be an integer >= 2")
+    method = LinearMatrixScramble() if scramble is None else scramble
+    dtype = jnp.result_type(float)
+    bits = resolve_sobol_bits(level, dtype)
+    qmc_dim = min(dimension, MAX_SOBOL_DIMENSION)
+    pad_dim = dimension - qmc_dim
+    integer_points = sobol_integer_points(level, qmc_dim, bits=bits)
+    scale = jnp.asarray(2.0**bits, dtype=dtype)
+    n_points = 2**level
+
+    def one_replicate(r):
+        k = jax.random.fold_in(key, r)
+        k_scr, k_pad = jax.random.split(k)
+        u = scramble_integers(integer_points, method=method, key=k_scr, bits=bits)
+        u = u.astype(dtype) / scale
+        if pad_dim:
+            u = jnp.concatenate(
+                [u, jax.random.uniform(k_pad, (n_points, pad_dim), dtype=dtype)], axis=1
+            )
+        out = jax.lax.map(fun, u, batch_size=batch_size)
+        return jax.tree.map(lambda x: jnp.mean(x, axis=0), out)
+
+    reps = jax.lax.map(one_replicate, jnp.arange(replicates, dtype=jnp.uint32))
+    return _replicate_summary(reps)
+
+
+def control_variate_estimate(
+    replicate_means: Float[Array, "R ..."],
+    control_replicate_means: Float[Array, "R K"],
+    control_means: Float[Array, "K"],
+) -> ExpectationEstimate:
+    """Control-variate correction of independent replicate means.
+
+    With controls ``C`` of known mean ``mu`` the corrected replicate is
+    ``Z_r = Y_r - beta_(-r) . (C_r - mu)``, where ``beta_(-r)`` is the least-squares
+    coefficient of ``Y`` on ``C`` fitted to the *other* replicates. ``beta_(-r)`` is
+    independent of replicate ``r``, so each ``Z_r`` is unbiased for ``E[Y]``
+    (cross-fitting); the variance reduction is ``1 - R^2`` of ``Y`` on ``C``. The
+    reported error is ``std(Z, ddof=1)/sqrt(R)``, which neglects the ``O(1/R)``
+    correlation the shared fits induce between the ``Z_r``.
+
+    Args:
+        replicate_means: ``Y_r``, shape ``(R,)`` or ``(R, ...)``; each trailing
+            component is corrected with its own coefficients.
+        control_replicate_means: ``C_r``, shape ``(R, K)``.
+        control_means: Exact ``E[C]``, shape ``(K,)``.
+
+    Returns:
+        :class:`ExpectationEstimate` with the corrected replicates.
+    """
+    y = jnp.asarray(replicate_means)
+    c = jnp.asarray(control_replicate_means)
+    mu = jnp.asarray(control_means)
+    r = y.shape[0]
+    if c.ndim != 2 or c.shape[0] != r:
+        raise ValueError("control_replicate_means must have shape (R, K)")
+    if r < c.shape[1] + 3:
+        raise ValueError("need at least K + 3 replicates for leave-one-out fits")
+    y2 = y.reshape(r, -1)
+
+    def corrected(i):
+        keep = jnp.arange(r) != i
+        w = keep.astype(y2.dtype)[:, None]
+        n = jnp.sum(w)
+        c_bar = jnp.sum(w * c, axis=0) / n
+        y_bar = jnp.sum(w * y2, axis=0) / n
+        dc = (c - c_bar) * w
+        dy = (y2 - y_bar) * w
+        beta = jnp.linalg.lstsq(dc, dy)[0]  # (K, P)
+        return y2[i] - (c[i] - mu) @ beta
+
+    z = jax.vmap(corrected)(jnp.arange(r)).reshape(y.shape)
+    return _replicate_summary(z)

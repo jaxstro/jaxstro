@@ -38,6 +38,9 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
   observable, by single-label replacement (the measure-valued derivative of the
   categorical law). Optional uniform `probes` subsample the replacement sum without
   bias. Checked exactly by enumeration of all labelings (`1e-12`).
+  `rqmc_expectation` estimates `E[fun(U)]` with one realization per scrambled Sobol
+  point, standard errors from independent scramblings, and unbiased padding beyond
+  21201 dimensions; `control_variate_estimate` applies cross-fitted control variates.
 
 - **Registry provenance enforcement.** `resolve()` now hashes a held PDF against the
   record's `pdf_sha256` (`pdf_status` `"hash-mismatch"` on disagreement; `strict=True`

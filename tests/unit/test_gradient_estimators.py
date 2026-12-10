@@ -119,3 +119,79 @@ def test_categorical_three_components_exact():
         w = jnp.prod(p0[jnp.arange(4), lab])
         est = est + w * jax.grad(lambda t: categorical_label_surrogate(g, probs(t), lab))(t0)
     np.testing.assert_allclose(est, jax.grad(exact)(t0), rtol=1e-12)
+
+
+# --- RQMC driver and control variates ------------------------------------------------
+
+from jaxstro.numerics.gradient_estimators import (  # noqa: E402
+    control_variate_estimate,
+    rqmc_expectation,
+)
+
+
+def _genz_product(u):
+    # Smooth, mean exactly 1: prod_j (1 + (u_j - 1/2)/2^j)
+    j = jnp.arange(1, u.shape[0] + 1)
+    return jnp.prod(1.0 + (u - 0.5) / 2.0**j)
+
+
+def test_rqmc_unbiased_and_reports_error():
+    est = rqmc_expectation(_genz_product, 6, key=jax.random.PRNGKey(1), level=7, replicates=32)
+    assert abs(float(est.mean) - 1.0) < 4.0 * float(est.stderr)
+    assert est.replicate_means.shape == (32,)
+
+
+def test_rqmc_converges_faster_than_monte_carlo():
+    # Standard error of the replicate mean from 2^7 -> 2^11 points: MC would shrink by 4,
+    # scrambled Sobol on a smooth integrand by roughly 2^(4*1.5) = 64.
+    se = [
+        float(
+            rqmc_expectation(
+                _genz_product, 6, key=jax.random.PRNGKey(2), level=lv, replicates=32
+            ).stderr
+        )
+        for lv in (7, 11)
+    ]
+    assert se[0] / se[1] > 16.0, se
+
+
+def test_rqmc_padding_keeps_marginals_and_independence():
+    # D above the Joe-Kuo table: the padded coordinates are uniform and independent.
+    from jaxstro.quad._sobol_data import MAX_SOBOL_DIMENSION
+
+    d = MAX_SOBOL_DIMENSION + 4
+
+    def f(u):
+        tail = u[-4:]
+        head = u[:2]
+        return jnp.stack(
+            [jnp.mean(tail), (tail[0] - tail[1]) ** 2, (head[0] - tail[2]) ** 2]
+        )
+
+    est = rqmc_expectation(f, d, key=jax.random.PRNGKey(3), level=6, replicates=16)
+    target = jnp.array([0.5, 1.0 / 6.0, 1.0 / 6.0])
+    assert bool(jnp.all(jnp.abs(est.mean - target) < 4.0 * est.stderr))
+
+
+def test_rqmc_pairwise_statistic_within_realization_is_unbiased():
+    # Objects of one realization are separate coordinates of one point: E[(u_a - u_b)^2]=1/6.
+    def f(u):
+        x = u.reshape(8, 2)[:, 0]
+        return jnp.mean((x[:, None] - x[None, :]) ** 2) * 8.0 / 7.0
+
+    est = rqmc_expectation(f, 16, key=jax.random.PRNGKey(4), level=8, replicates=32)
+    assert abs(float(est.mean) - 1.0 / 6.0) < 4.0 * float(est.stderr)
+
+
+def test_control_variate_reduces_error_and_stays_unbiased():
+    def f(u):
+        y = jnp.exp(u[0]) + 0.1 * u[1]
+        return jnp.stack([y, u[0]])  # control: u0 with exact mean 1/2
+
+    raw = rqmc_expectation(f, 2, key=jax.random.PRNGKey(5), level=2, replicates=64)
+    cv = control_variate_estimate(
+        raw.replicate_means[:, 0], raw.replicate_means[:, 1:], jnp.array([0.5])
+    )
+    exact = float(jnp.e - 1.0 + 0.05)
+    assert abs(float(cv.mean) - exact) < 4.0 * float(cv.stderr)
+    assert float(cv.stderr) < 0.5 * float(raw.stderr[0])
