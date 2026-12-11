@@ -65,11 +65,15 @@ def objective_summary(
         weighted_sq = weights * residuals**2
         normalizer = jnp.sum(weights)
 
-    normalizer_safe = jnp.where(normalizer > 0.0, normalizer, 1.0)
+    # A mean over zero total weight is undefined: report NaN rather than a number.
+    # The operand is sanitized before division so the unselected branch cannot
+    # poison a gradient; the selected value is NaN exactly when normalizer <= 0.
+    defined = normalizer > 0.0
+    normalizer_safe = jnp.where(defined, normalizer, 1.0)
     sum_sq = jnp.sum(weighted_sq)
     loss = 0.5 * sum_sq
-    mean_loss = loss / normalizer_safe
-    rmse = jnp.sqrt(sum_sq / normalizer_safe)
+    mean_loss = jnp.where(defined, loss / normalizer_safe, jnp.nan)
+    rmse = jnp.where(defined, jnp.sqrt(sum_sq / normalizer_safe), jnp.nan)
     return {
         "loss": loss,
         "mean_loss": mean_loss,
@@ -91,6 +95,9 @@ def armijo_backtracking(
     max_steps: int = 20,
 ) -> LineSearchResult:
     """Run fixed-iteration Armijo backtracking along a descent direction.
+
+    The default ``c1 = 1e-4`` is the sufficient-decrease constant recommended by
+    Nocedal & Wright (2006, Numerical Optimization, Sec. 3.1).
 
     ``f`` and ``max_steps`` are static under ``jax.jit``. The scan always runs
     ``max_steps`` iterations and records the first accepted candidate.
@@ -141,14 +148,11 @@ def gradient_inf_norm(grad: Float[Array, "..."]) -> Float[Array, ""]:
 def relative_step_norm(
     x_new: Float[Array, "..."],
     x_old: Float[Array, "..."],
-    *,
-    scale_floor: float = 1e-12,
 ) -> Float[Array, ""]:
-    """Return ``||x_new - x_old|| / max(||x_old||, scale_floor)``."""
+    """Return ``||x_new - x_old|| / ||x_old||`` (``inf`` when ``x_old = 0``; no floor)."""
     x_new = jnp.asarray(x_new)
     x_old = jnp.asarray(x_old)
-    denominator = jnp.maximum(jnp.linalg.norm(x_old), scale_floor)
-    return jnp.linalg.norm(x_new - x_old) / denominator
+    return jnp.linalg.norm(x_new - x_old) / jnp.linalg.norm(x_old)
 
 
 def convergence_summary(
@@ -158,18 +162,31 @@ def convergence_summary(
     grad: Float[Array, "..."],
     loss_new: Float[Array, ""],
     loss_old: Float[Array, ""],
-    step_tol: float = 1e-8,
-    grad_tol: float = 1e-8,
-    loss_tol: float = 1e-10,
+    step_rtol: float,
+    step_atol: float,
+    grad_atol: float,
+    loss_rtol: float,
+    loss_atol: float,
 ) -> dict[str, Array]:
-    """Return optimizer-agnostic convergence diagnostics."""
-    step_norm = relative_step_norm(x_new, x_old)
+    """Return optimizer-agnostic convergence diagnostics with explicit tolerances.
+
+    Each test is a mixed absolute-relative bound (Hairer, Norsett & Wanner 1993,
+    Sec. II.4) with every tolerance supplied by the caller:
+
+    - step: ``||x_new - x_old|| <= step_atol + step_rtol ||x_old||`` (``step_atol``
+      in the units of ``x``);
+    - gradient: ``max |grad| <= grad_atol`` (units of loss per unit ``x``);
+    - loss: ``|loss_new - loss_old| <= loss_atol + loss_rtol |loss_old|``
+      (``loss_atol`` in the units of the loss).
+    """
+    x_new = jnp.asarray(x_new)
+    x_old = jnp.asarray(x_old)
+    step_norm = jnp.linalg.norm(x_new - x_old)
     grad_norm = gradient_inf_norm(grad)
-    loss_scale = jnp.maximum(jnp.abs(loss_old), 1.0)
-    loss_change = jnp.abs(loss_new - loss_old) / loss_scale
-    step_converged = step_norm <= step_tol
-    grad_converged = grad_norm <= grad_tol
-    loss_converged = loss_change <= loss_tol
+    loss_change = jnp.abs(loss_new - loss_old)
+    step_converged = step_norm <= step_atol + step_rtol * jnp.linalg.norm(x_old)
+    grad_converged = grad_norm <= grad_atol
+    loss_converged = loss_change <= loss_atol + loss_rtol * jnp.abs(loss_old)
     converged = jnp.logical_and(
         jnp.logical_and(step_converged, grad_converged),
         loss_converged,

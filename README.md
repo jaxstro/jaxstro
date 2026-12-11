@@ -182,15 +182,18 @@ v_kms = us.velocity_scale_km_s  # ~0.978 km/s per (pc/Myr)
 
 ## 🔢 Numerical Utilities
 
-### Safe math (no NaN/inf surprises)
+### Convergence checks with explicit tolerances
 
 ```python
 from jaxstro.numerics import stats
 
-stats.safe_log(x, eps=1e-30)      # log with floor
-stats.safe_exp(x, max_exp=100.0)  # exp with ceiling
-stats.safe_div(a, b)              # division with ε
+# |x_new - x_old| <= atol + rtol |x_old| on every element; atol in the units of x
+stats.check_convergence(x_new, x_old, rtol=1e-10, atol=1e-12)
 ```
+
+Jaxstro has no clipped `log`, capped `exp` or epsilon division: an argument
+outside a function's domain is an error to fix at its source, not a value to
+replace.
 
 ### Root-finding with explicit gradient contracts
 
@@ -389,8 +392,8 @@ from jaxstro.params import (
 <details>
 <summary><b>jaxstro.numerics</b> — Numerical utilities</summary>
 
-- `stats` — `safe_log`, `safe_exp`, `safe_div`, `logsumexp`
-- `rootfinding` — `bisect`, safeguarded bracket primitives,
+- `stats` — `logsumexp`, Gaussian log-densities, `relative_error`, `check_convergence`
+- `rootfinding` — `certified_ppf`, `implicit_bracketed_root`, `bisect`, safeguarded bracket primitives,
   `safeguarded_bracketed_root`, `newton`, `newton_with_grad`
 - `interpolation` — `interp1d`, `TabulatedFunction1D`
 - `integration` — `trapz`, `cumulative_trapz`, `simpson`

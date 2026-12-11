@@ -15,7 +15,7 @@ and convergence checks.
 
 ## Public records and callables
 
-`safe_log`, `safe_exp`, `safe_div`, `logsumexp`, `gaussian_logpdf`,
+`logsumexp`, `gaussian_logpdf`,
 `gaussian_loglikelihood`, `stable_log1p`, `stable_expm1`, `relative_error`, and
 `check_convergence`.
 

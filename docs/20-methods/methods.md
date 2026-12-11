@@ -219,8 +219,8 @@ the sensitivity of the mathematical root only once the iterations have converged
 deliver an accurate root value without providing the smooth inverse sensitivity
 needed for inference. Iteration count and gradient contract are separate facts.
 
--> [](./change-constraints-evolution/rootfinding.md) - the distinct contracts of `bisect`, `newton`, and
-`newton_ppf`.
+-> [](./change-constraints-evolution/rootfinding.md) - the distinct contracts of `bisect`, `newton`,
+`implicit_bracketed_root` and `certified_ppf`.
 
 (p3-guard-singularities)=
 ## 3. Guard singularities without killing the gradient - the `where`-trap
@@ -231,8 +231,10 @@ but both branch expressions are traced. If the unselected expression creates an
 `inf` or `NaN`, its reverse-mode cotangent can meet a zero multiplier and the
 inactive branch can still poison a derivative. The discipline is to guard the
 **operand**, not only the selected result: sanitize the denominator before
-division, then select the intended value. `safe_div` and `safe_log` implement
-that policy for their documented domains.
+division, then select the intended value. Jaxstro applies this guard only to the
+branch that is not selected; it never replaces a value that is used. An argument
+outside a function's domain (a log of zero, a division by zero that is selected)
+is a modelling error to fix at its source.
 
 (p4-saturation)=
 ## 4. Saturation sets gradients to zero without an error
@@ -241,10 +243,11 @@ that policy for their documented domains.
 zero, route, or make a gradient convention-dependent at their boundaries.
 Sometimes that is the intended hard-bound contract. Sometimes it pins a
 parameter on a wall while an optimizer reports convergence. Name which case you
-intend. When `newton_ppf` clips iterates to `[lo, hi]`, for example, its smooth
-pathwise claim applies to an interior solution, not to saturation at the support.
+intend. Jaxstro's inverse-CDF solver, `certified_ppf`, therefore never clips: it
+brackets the root on the support, iterates to convergence in $x$, and returns NaN
+when it cannot certify the root, so no gradient is silently pinned at a wall.
 
--> [](./change-constraints-evolution/rootfinding.md#newton-ppf) discusses the clip-to-support trade-off.
+-> [](./change-constraints-evolution/rootfinding.md) gives the certificate and the implicit derivative.
 
 (p5-floating-point)=
 ## 5. Floating point is part of the math
@@ -252,7 +255,7 @@ pathwise claim applies to an interior solution, not to saturation at the support
 Catastrophic cancellation, overflow in `exp`, and underflow in `log` are not
 edge cases - they are the common case in likelihood code. Work in the log domain,
 use `log1p`/`expm1` near zero, and sum in the order that minimizes error. jaxstro
-provides `stable_log1p`, `stable_expm1`, `safe_log`, `safe_exp`, and Neumaier
+provides `stable_log1p`, `stable_expm1`, `logsumexp`, and Neumaier
 compensated summation for reductions where the ordinary `sum` loses digits. And
 turn on float64 first ([](#p8-precision)).
 

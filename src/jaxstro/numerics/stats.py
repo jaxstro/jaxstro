@@ -18,26 +18,6 @@ from jaxtyping import Array, Bool, Float
 
 
 @jax.jit
-def safe_log(x: Float[Array, "..."], eps: float = 1e-30) -> Float[Array, "..."]:
-    """
-    Compute log(x) with clipping away from zero.
-
-    Parameters
-    ----------
-    x : ndarray
-        Input values.
-    eps : float, optional
-        Minimum value allowed before taking log.
-
-    Returns
-    -------
-    ndarray
-        log(clipped x).
-    """
-    return jnp.log(jnp.clip(x, min=eps))
-
-
-@jax.jit
 def logsumexp(
     x: Float[Array, "..."],
     axis: Optional[int] = None,
@@ -155,157 +135,50 @@ def _floating_dtype(*values) -> jnp.dtype:
     return jnp.asarray(0.0).dtype
 
 
-def _representable_floor(*values, requested_floor: float) -> Array:
-    """Return a dtype-aware positive floor with a finite unit-scale reciprocal."""
-    dtype = _floating_dtype(*values)
-    return jnp.maximum(
-        jnp.asarray(abs(requested_floor), dtype=dtype),
-        jnp.sqrt(jnp.asarray(jnp.finfo(dtype).tiny, dtype=dtype)),
-    )
-
-
-@jax.jit
-def safe_exp(ln_x: Float[Array, "..."], max_exp: float = 100.0) -> Float[Array, "..."]:
-    """
-    Numerically safe exponential with clipping to prevent overflow.
-
-    Parameters
-    ----------
-    ln_x : ndarray
-        Log of input value or array.
-    max_exp : float, optional
-        Maximum exponent (default: 100.0).
-
-    Returns
-    -------
-    ndarray
-        exp(min(ln_x, max_exp)).
-    """
-    dtype = _floating_dtype(ln_x)
-    max_finite_exponent = jnp.nextafter(
-        jnp.log(jnp.asarray(jnp.finfo(dtype).max, dtype=dtype)),
-        jnp.asarray(-jnp.inf, dtype=dtype),
-    )
-    exponent = jnp.minimum(
-        jnp.asarray(ln_x, dtype=dtype),
-        jnp.minimum(jnp.asarray(max_exp, dtype=dtype), max_finite_exponent),
-    )
-    return jnp.exp(exponent)
-
-
-@jax.jit
-def safe_div(
-    numerator: Float[Array, "..."],
-    denominator: Float[Array, "..."],
-    epsilon: float = 1e-100,
-) -> Float[Array, "..."]:
-    """
-    Numerically safe division with small epsilon to prevent division by zero.
-
-    Parameters
-    ----------
-    numerator : ndarray
-        Numerator value or array.
-    denominator : ndarray
-        Denominator value or array.
-    epsilon : float, optional
-        Small value to add to denominator (default: 1e-100).
-
-    Returns
-    -------
-    ndarray
-        numerator / (denominator + epsilon).
-
-    Notes
-    -----
-    - Prevents division by zero without branching.
-    - Maintains differentiability for JAX autodiff.
-    - Epsilon chosen small enough to not affect normal values.
-    """
-    dtype = _floating_dtype(numerator, denominator)
-    denominator = jnp.asarray(denominator, dtype=dtype)
-    floor = _representable_floor(denominator, requested_floor=epsilon)
-    denominator_safe = jnp.where(
-        jnp.abs(denominator) < floor,
-        jnp.where(denominator >= 0, floor, -floor),
-        denominator,
-    )
-    return jnp.asarray(numerator, dtype=dtype) / denominator_safe
-
-
 @jax.jit
 def relative_error(
     x_new: Float[Array, "..."],
     x_old: Float[Array, "..."],
-    floor: float = 1e-100,
 ) -> Float[Array, "..."]:
     """
-    Compute relative error between two values.
+    Relative change ``|x_new - x_old| / |x_old|``, elementwise.
 
-    Parameters
-    ----------
-    x_new : ndarray
-        New value or array.
-    x_old : ndarray
-        Old value or array.
-    floor : float, optional
-        Minimum denominator to prevent division by zero.
-
-    Returns
-    -------
-    ndarray
-        |x_new - x_old| / max(|x_old|, floor).
-
-    Notes
-    -----
-    - Always non-negative.
-    - Returns value in [0, inf).
-    - Floor prevents division by zero.
+    No floor is applied: where ``x_old == 0`` the relative change is undefined and
+    the result is ``inf`` (or ``nan`` for ``0/0``). Use ``check_convergence`` with an
+    absolute tolerance for quantities that can pass through zero.
     """
     dtype = _floating_dtype(x_new, x_old)
     x_new = jnp.asarray(x_new, dtype=dtype)
     x_old = jnp.asarray(x_old, dtype=dtype)
-    denominator_floor = _representable_floor(x_old, requested_floor=floor)
-    return jnp.abs(x_new - x_old) / jnp.maximum(jnp.abs(x_old), denominator_floor)
+    return jnp.abs(x_new - x_old) / jnp.abs(x_old)
 
 
 @jax.jit
 def check_convergence(
     x_new: Float[Array, "..."],
     x_old: Float[Array, "..."],
-    tol: float = 1e-6,
+    *,
+    rtol: float | Float[Array, ""],
+    atol: float | Float[Array, ""],
 ) -> Bool[Array, ""]:
     """
-    Check if iteration has converged.
+    Mixed absolute-relative convergence test on every element.
 
-    Parameters
-    ----------
-    x_new : ndarray
-        New value or array.
-    x_old : ndarray
-        Old value or array.
-    tol : float, optional
-        Convergence tolerance (default: 1e-6).
-
-    Returns
-    -------
-    ndarray (bool)
-        True if max(relative_error) < tol, False otherwise.
-
-    Notes
-    -----
-    - Uses relative error, not absolute.
-    - Applies to worst (maximum) error across array.
-    - Returns JAX boolean (use .item() for Python bool).
+    Converged when ``|x_new - x_old| <= atol + rtol |x_old|`` holds for all
+    elements (Hairer, Norsett & Wanner 1993, Sec. II.4). Both tolerances are
+    required: ``atol`` is in the units of ``x`` and sets the resolution where
+    ``x`` is near zero; ``rtol`` is dimensionless.
     """
-    rel_err = relative_error(x_new, x_old)
-    return jnp.max(rel_err) < tol
+    dtype = _floating_dtype(x_new, x_old)
+    x_new = jnp.asarray(x_new, dtype=dtype)
+    x_old = jnp.asarray(x_old, dtype=dtype)
+    bound = jnp.asarray(atol, dtype=dtype) + jnp.asarray(rtol, dtype=dtype) * jnp.abs(
+        x_old
+    )
+    return jnp.all(jnp.abs(x_new - x_old) <= bound)
 
 
 __all__ = [
-    "safe_log",
-    "safe_exp",
-    "safe_div",
     "logsumexp",
     "gaussian_logpdf",
     "gaussian_loglikelihood",

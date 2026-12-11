@@ -96,13 +96,11 @@ class TestLineSearch:
 class TestConvergenceDiagnostics:
     """Tests for optimizer-agnostic convergence diagnostics."""
 
-    def test_relative_step_norm_uses_scale_floor(self):
-        x_old = jnp.array([0.0, 0.0])
-        x_new = jnp.array([3.0, 4.0])
-        assert jnp.allclose(
-            optimization.relative_step_norm(x_new, x_old, scale_floor=1.0),
-            5.0,
-        )
+    def test_relative_step_norm_has_no_floor(self):
+        x_old = jnp.array([3.0, 4.0])
+        x_new = jnp.array([6.0, 8.0])
+        assert jnp.allclose(optimization.relative_step_norm(x_new, x_old), 1.0)
+        assert jnp.isinf(optimization.relative_step_norm(x_old, jnp.zeros(2)))
 
     def test_convergence_summary_combines_step_gradient_and_loss(self):
         summary = optimization.convergence_summary(
@@ -111,14 +109,35 @@ class TestConvergenceDiagnostics:
             grad=jnp.array([1e-9, -2e-9]),
             loss_new=jnp.array(1.0),
             loss_old=jnp.array(1.0 + 1e-10),
-            step_tol=1e-6,
-            grad_tol=1e-6,
-            loss_tol=1e-6,
+            step_rtol=1e-6,
+            step_atol=0.0,
+            grad_atol=1e-6,
+            loss_rtol=1e-6,
+            loss_atol=0.0,
         )
         assert summary["converged"]
         assert summary["step_converged"]
         assert summary["grad_converged"]
         assert summary["loss_converged"]
+
+    def test_convergence_summary_absolute_step_tolerance_at_origin(self):
+        kw = dict(
+            x_old=jnp.zeros(2),
+            grad=jnp.zeros(2),
+            loss_new=jnp.array(0.0),
+            loss_old=jnp.array(0.0),
+            step_rtol=1e-6,
+            grad_atol=1e-6,
+            loss_rtol=1e-6,
+            loss_atol=0.0,
+        )
+        x_new = jnp.array([3e-9, 4e-9])  # step norm 5e-9
+        assert optimization.convergence_summary(x_new=x_new, step_atol=1e-8, **kw)[
+            "step_converged"
+        ]
+        assert not optimization.convergence_summary(x_new=x_new, step_atol=1e-9, **kw)[
+            "step_converged"
+        ]
 
     def test_gradient_inf_norm_supports_vmap(self):
         grads = jnp.array([[1.0, -3.0], [0.25, -0.5]])

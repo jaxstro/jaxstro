@@ -74,19 +74,21 @@ Starting from $\alpha_0$, the tested sequence is
 $\alpha_i=\alpha_0\beta^i$ with $0<\beta<1$. The right-hand side decreases
 below $F(x_k)$ only for a descent direction.
 
-No single stopping statistic proves convergence. Jaxstro reports three. Let
-$s_0>0$ be the parameter-scale floor used when $\lVert x_k\rVert_2$ is small.
-The runtime name is `scale_floor`, with default `scale_floor=1e-12`:
+No single stopping statistic proves convergence. Jaxstro reports three, each a
+mixed absolute-relative bound (Hairer, Norsett & Wanner 1993, Sec. II.4) whose
+tolerances the caller must supply; there is no default and no hidden floor:
 
 ```{math}
 :label: eq-optimization-convergence
-\frac{\lVert x_{k+1}-x_k\rVert_2}
-{\max(\lVert x_k\rVert_2,s_0)}\le\tau_x,
+\lVert x_{k+1}-x_k\rVert_2\le a_x+r_x\lVert x_k\rVert_2,
 \qquad
-\lVert g_{k+1}\rVert_\infty\le\tau_g,
+\lVert g_{k+1}\rVert_\infty\le a_g,
 \qquad
-\frac{|F_{k+1}-F_k|}{\max(|F_k|,1)}\le\tau_F.
+|F_{k+1}-F_k|\le a_F+r_F|F_k|.
 ```
+
+$a_x$ is in the units of $x$, $a_g$ in units of $F$ per unit $x$, and $a_F$ in
+the units of $F$; they set the resolution where a quantity passes through zero.
 
 The helper declares convergence only when all three inequalities pass.
 
@@ -95,8 +97,8 @@ The helper declares convergence only when all three inequalities pass.
 `squared_loss`, `huber_loss`, and `pseudo_huber_loss` act elementwise.
 `objective_summary` returns loss, mean loss, RMSE, maximum absolute residual,
 and element count; supplied weights multiply squared residuals and their sum is
-the normalizer. A nonpositive normalizer is replaced by one for finite division,
-but the original zero-weight scientific meaning is not repaired.
+the normalizer. A mean over zero total weight is undefined, so `mean_loss` and
+`rmse` are NaN when the normalizer is not positive.
 
 `armijo_backtracking` evaluates a fixed `max_steps` sequence with `lax.scan` and
 records the first accepted candidate in `LineSearchResult(step, value, accepted,
@@ -146,6 +148,11 @@ diagnostics = convergence_summary(
     grad=jax.grad(objective)(x_new),
     loss_new=objective(x_new),
     loss_old=objective(x),
+    step_rtol=1e-8,
+    step_atol=1e-12,
+    grad_atol=1e-8,
+    loss_rtol=1e-12,
+    loss_atol=0.0,
 )
 ```
 

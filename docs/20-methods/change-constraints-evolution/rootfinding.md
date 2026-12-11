@@ -223,11 +223,14 @@ residual, bracket-width, and slope-conditioning gates. Rejection returns NaN
 for the derivative-facing value and attempted gradient while retaining the
 nested primal diagnostics.
 
-`newton_ppf` adds the density floor `pdf_floor / max(|x_k|, |x0|)` to its
-denominator and clips every iterate to `[lo, hi]`. A density has units of $1/x$,
-so the floor scales with $x$ and the quantile does not depend on the units of $x$. Interior iterates can carry finite executed-map sensitivity with
-respect to $u$ and parameters in the CDF. At a clipped support boundary the
-gradient saturates to zero. `monotone_inverse_interp` is linear inside table
+`certified_ppf` solves $F(x;\theta)=u$ by bracketed Newton-bisection on the
+support, run to convergence in $x$ ($|\Delta x|\le a_{\rm tol}+r_{\rm tol}|x|$, by
+default a few ulp). It returns NaN when $u\notin[0,1]$, when the iteration does
+not converge, or when the density at the root is not finite and positive. Its
+derivative is the implicit one,
+$\dot x=(\dot u-\partial_\theta F\cdot\dot\theta)/f(x^*)$, supplied as a
+`custom_jvp`; the iterations are never differentiated. There is no density floor
+and no clip. `monotone_inverse_interp` is linear inside table
 cells and clamps outside the tabulated range.
 
 :::{warning}
@@ -293,8 +296,8 @@ are static when wrapped in `jax.jit`.
   - `implicit_bracketed_root`
   - Certified mathematical-root sensitivity
 * - Smooth inverse CDF
-  - `newton_ppf`
-  - Finite executed-map sensitivity
+  - `certified_ppf`
+  - Certified implicit derivative
 * - Monotone inverse table
   - `monotone_inverse_interp`
   - Cell-local query sensitivity

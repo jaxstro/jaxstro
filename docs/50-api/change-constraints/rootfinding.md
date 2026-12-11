@@ -16,7 +16,7 @@ derivatives, and certified implicit derivatives.
 ## Public records and callables
 
 The simple surface includes `bracket_expand`, `bisect`, `bisect_many`, `newton`,
-`newton_with_grad`, `newton_1d`, `newton_ppf`, and `monotone_inverse_interp`.
+`newton_with_grad`, `newton_1d`, `certified_ppf`, and `monotone_inverse_interp`.
 The auditable value-first surface includes `BracketState`, `BracketProposal`,
 `RootTrace`, `BracketedRootResult`, `initialize_bracket`, `update_bracket`,
 `propose_bracketed`, and `safeguarded_bracketed_root`, with the public proposal

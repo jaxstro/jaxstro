@@ -5,10 +5,6 @@ Tests for jaxstro.numerics modules.
 Verifies numerical utilities work correctly with JAX transforms.
 """
 
-import os
-import subprocess
-import sys
-
 import jax
 import jax.numpy as jnp
 import pytest
@@ -20,119 +16,6 @@ from jaxstro.numerics import (
     rootfinding,
     stats,
 )
-
-
-class TestSafeLog:
-    """Tests for safe_log function."""
-
-    def test_positive_values(self):
-        """safe_log should match log for positive values."""
-        x = jnp.array([1.0, 2.0, 10.0])
-        result = stats.safe_log(x)
-        expected = jnp.log(x)
-        assert jnp.allclose(result, expected)
-
-    def test_zero_finite(self):
-        """safe_log(0) should be finite (not -inf)."""
-        result = stats.safe_log(jnp.array(0.0))
-        assert jnp.isfinite(result)
-
-    def test_negative_finite(self):
-        """safe_log of negative values should be finite."""
-        result = stats.safe_log(jnp.array(-1.0))
-        assert jnp.isfinite(result)
-
-    def test_jit_compatible(self):
-        """safe_log should work under jit."""
-        f = jax.jit(stats.safe_log)
-        result = f(jnp.array([0.0, 1.0, 2.0]))
-        assert jnp.all(jnp.isfinite(result))
-
-    def test_vmap_compatible(self):
-        """safe_log should work under vmap."""
-        xs = jnp.array([[0.0, 1.0], [2.0, 3.0]])
-        result = jax.vmap(stats.safe_log)(xs)
-        assert result.shape == (2, 2)
-
-
-class TestSafeExp:
-    """Tests for safe_exp function."""
-
-    def test_normal_values(self):
-        """safe_exp should match exp for normal values."""
-        x = jnp.array([0.0, 1.0, 10.0])
-        result = stats.safe_exp(x)
-        expected = jnp.exp(x)
-        assert jnp.allclose(result, expected)
-
-    def test_large_values_clipped(self):
-        """safe_exp should clip large exponents."""
-        result = stats.safe_exp(jnp.array(1000.0))
-        # Should be exp(100), not inf
-        expected = jnp.exp(100.0)
-        assert jnp.allclose(result, expected)
-
-    def test_custom_max(self):
-        """safe_exp should respect custom max_exp."""
-        result = stats.safe_exp(jnp.array(100.0), max_exp=50.0)
-        expected = jnp.exp(50.0)
-        assert jnp.allclose(result, expected)
-
-    def test_safe_primitives_are_finite_with_default_float32(self):
-        """Public safe primitives must not rely on the test suite's global x64 mode."""
-        script = """
-import jax
-import jax.numpy as jnp
-
-from jaxstro.numerics.stats import relative_error, safe_div, safe_exp
-
-x = jnp.array(1.0, dtype=jnp.float32)
-zero = jnp.array(0.0, dtype=jnp.float32)
-assert not jax.config.x64_enabled
-assert bool(jnp.isfinite(safe_exp(jnp.array(100.0, dtype=jnp.float32))))
-assert bool(jnp.isfinite(safe_div(x, zero)))
-assert bool(jnp.isfinite(relative_error(x, zero)))
-assert bool(jnp.isfinite(jax.grad(lambda d: safe_div(x, d))(zero)))
-"""
-        env = os.environ.copy()
-        env["JAX_ENABLE_X64"] = "0"
-        result = subprocess.run(
-            [sys.executable, "-c", script],
-            check=False,
-            capture_output=True,
-            env=env,
-            text=True,
-        )
-        assert result.returncode == 0, result.stderr
-
-    def test_integer_inputs_respect_x64(self):
-        """Catches hardcoded float32 promotion for integer inputs when x64 is enabled."""
-        out = stats.safe_exp(jnp.array([0, 1]))
-        assert out.dtype == jnp.asarray(0.0).dtype
-
-
-class TestSafeDiv:
-    """Tests for safe_div function."""
-
-    def test_normal_division(self):
-        """safe_div should match regular division for normal values."""
-        result = stats.safe_div(jnp.array(10.0), jnp.array(2.0))
-        assert jnp.allclose(result, 5.0)
-
-    def test_zero_denominator_finite(self):
-        """safe_div with zero denominator should be finite."""
-        result = stats.safe_div(jnp.array(1.0), jnp.array(0.0))
-        assert jnp.isfinite(result)
-
-    def test_differentiable(self):
-        """safe_div should be differentiable."""
-
-        def f(x):
-            return stats.safe_div(x, x + 1.0)
-
-        grad_f = jax.grad(f)
-        result = grad_f(jnp.array(1.0))
-        assert jnp.isfinite(result)
 
 
 class TestRelativeError:
@@ -149,10 +32,10 @@ class TestRelativeError:
         result = stats.relative_error(jnp.array(1.1), jnp.array(1.0))
         assert jnp.allclose(result, 0.1)
 
-    def test_zero_old_value(self):
-        """relative_error with zero old value should be finite."""
+    def test_zero_old_value_is_undefined(self):
+        """No floor: a relative change from zero is infinite, not a tuned number."""
         result = stats.relative_error(jnp.array(1.0), jnp.array(0.0))
-        assert jnp.isfinite(result)
+        assert jnp.isinf(result)
 
     def test_always_positive(self):
         """relative_error should always be non-negative."""
@@ -167,19 +50,26 @@ class TestCheckConvergence:
         """check_convergence should return True for small changes."""
         x_old = jnp.array([1.0, 2.0, 3.0])
         x_new = jnp.array([1.0000001, 2.0000001, 3.0000001])
-        assert stats.check_convergence(x_new, x_old, tol=1e-5)
+        assert stats.check_convergence(x_new, x_old, rtol=1e-5, atol=0.0)
 
     def test_not_converged(self):
         """check_convergence should return False for large changes."""
         x_old = jnp.array([1.0, 2.0, 3.0])
         x_new = jnp.array([1.1, 2.0, 3.0])
-        assert not stats.check_convergence(x_new, x_old, tol=1e-5)
+        assert not stats.check_convergence(x_new, x_old, rtol=1e-5, atol=0.0)
 
     def test_uses_max_error(self):
         """check_convergence should use maximum error across array."""
         x_old = jnp.array([1.0, 1.0])
         x_new = jnp.array([1.0000001, 1.1])  # Second element has 10% error
-        assert not stats.check_convergence(x_new, x_old, tol=1e-5)
+        assert not stats.check_convergence(x_new, x_old, rtol=1e-5, atol=0.0)
+
+    def test_absolute_tolerance_governs_near_zero(self):
+        """At x_old = 0 only atol can be met: |dx| <= atol + rtol |x_old|."""
+        x_old = jnp.array([0.0, 1.0])
+        x_new = jnp.array([1e-9, 1.0])
+        assert stats.check_convergence(x_new, x_old, rtol=1e-6, atol=1e-8)
+        assert not stats.check_convergence(x_new, x_old, rtol=1e-6, atol=1e-10)
 
 
 class TestLogsumexp:
@@ -964,7 +854,9 @@ class TestCertifiedPPF:
 
     def test_endpoints_are_exact(self):
         p = (2.35, 0.08, 100.0)
-        x = rootfinding.certified_ppf(self._pl_cdf, p, jnp.array([0.0, 1.0]), p[1], p[2])
+        x = rootfinding.certified_ppf(
+            self._pl_cdf, p, jnp.array([0.0, 1.0]), p[1], p[2]
+        )
         assert x[0] == p[1] and x[1] == p[2]
 
     def test_no_bracket_is_nan_not_a_clipped_value(self):
@@ -975,7 +867,11 @@ class TestCertifiedPPF:
 
     def test_nonconvergence_is_nan(self):
         x = rootfinding.certified_ppf(
-            lambda x, p: self._exp_cdf(x, p), 1.0, jnp.array([0.37]), 0.0, 100.0,
+            lambda x, p: self._exp_cdf(x, p),
+            1.0,
+            jnp.array([0.37]),
+            0.0,
+            100.0,
             max_iter=2,
         )
         assert jnp.isnan(x[0])
@@ -983,8 +879,13 @@ class TestCertifiedPPF:
     def test_derivative_wrt_u_matches_closed_form(self):
         lam = 1.3
         u = jnp.array([1e-6, 0.4, 0.999])
-        ad = jax.vmap(jax.grad(lambda ui: rootfinding.certified_ppf(
-            lambda x, p: self._exp_cdf(x, p), lam, ui, 0.0, 100.0, atol=1e-300)))(u)
+        ad = jax.vmap(
+            jax.grad(
+                lambda ui: rootfinding.certified_ppf(
+                    lambda x, p: self._exp_cdf(x, p), lam, ui, 0.0, 100.0, atol=1e-300
+                )
+            )
+        )(u)
         assert jnp.allclose(ad, 1.0 / (lam * (1.0 - u)), rtol=1e-12, atol=0.0)
 
     def test_derivative_wrt_power_law_slope_matches_high_precision(self):
@@ -1001,8 +902,11 @@ class TestCertifiedPPF:
 
         def ref(ui):
             ua, am, bm = mp.mpf(ui), mp.mpf(a), mp.mpf(b)
-            f = lambda al: (am ** (1 - al) + ua * (bm ** (1 - al) - am ** (1 - al))) ** (  # noqa: E731
-                1 / (1 - al)
+            f = lambda al: (
+                (am ** (1 - al) + ua * (bm ** (1 - al) - am ** (1 - al)))
+                ** (  # noqa: E731
+                    1 / (1 - al)
+                )
             )
             return float(mp.diff(f, mp.mpf(alpha0)))
 
@@ -1034,7 +938,8 @@ class TestCertifiedPPF:
     def test_second_derivative_wrt_u(self):
         lam = 0.9
         f = lambda ui: rootfinding.certified_ppf(  # noqa: E731
-            lambda x, p: self._exp_cdf(x, p), lam, ui, 0.0, 100.0, atol=1e-300)
+            lambda x, p: self._exp_cdf(x, p), lam, ui, 0.0, 100.0, atol=1e-300
+        )
         d2 = jax.grad(jax.grad(f))(0.3)
         assert jnp.allclose(d2, 1.0 / (lam * (1.0 - 0.3) ** 2), rtol=1e-10)
 
@@ -1042,10 +947,17 @@ class TestCertifiedPPF:
         u = jnp.linspace(0.05, 0.95, 19)
 
         def solve(scale):
-            return rootfinding.certified_ppf(
-                lambda x, p: self._exp_cdf(x, p), 1.7 / scale, u, 0.0, 100.0 * scale,
-                atol=1e-300 * scale,
-            ) / scale
+            return (
+                rootfinding.certified_ppf(
+                    lambda x, p: self._exp_cdf(x, p),
+                    1.7 / scale,
+                    u,
+                    0.0,
+                    100.0 * scale,
+                    atol=1e-300 * scale,
+                )
+                / scale
+            )
 
         assert jnp.allclose(solve(1.0), solve(2.0e33), rtol=1e-14, atol=0.0)
 
@@ -1056,8 +968,13 @@ class TestCertifiedPPF:
         @jax.jit
         def solve(u):
             return rootfinding.certified_ppf(
-                lambda x, p: self._exp_cdf(x, p), lam, u, 0.0, 200.0,
-                pdf=lambda x, p: p * jnp.exp(-p * x), atol=1e-300,
+                lambda x, p: self._exp_cdf(x, p),
+                lam,
+                u,
+                0.0,
+                200.0,
+                pdf=lambda x, p: p * jnp.exp(-p * x),
+                atol=1e-300,
             )
 
         assert jnp.allclose(solve(u), -jnp.log1p(-u) / lam, rtol=1e-14)
@@ -1102,17 +1019,6 @@ class TestCumulativeTrapz:
 
 class TestJAXTransforms:
     """Tests for JAX transform compatibility."""
-
-    def test_grad_through_safe_functions(self):
-        """Gradients should work through safe_* functions."""
-
-        def f(x):
-            return stats.safe_log(stats.safe_exp(x))
-
-        grad_f = jax.grad(f)
-        result = grad_f(jnp.array(1.0))
-        # d/dx log(exp(x)) = 1
-        assert jnp.allclose(result, 1.0)
 
     def test_vmap_interpolation(self):
         """vmap should work over interpolation queries."""
@@ -1274,8 +1180,16 @@ def test_certified_ppf_ftol_stops_at_cdf_precision():
     # the reference; measured max 11.8 eps.
     assert bool(jnp.all(jnp.abs(x - exact) * pdf(exact, k) <= 16 * eps))
     res = rootfinding._ppf_rtsafe(
-        lambda x: cdf(x, k) - u[-1], lambda x: pdf(x, k), exact[-1] * 1.01,
-        0.0, 40.0, atol=0.0, rtol=4 * eps, max_iter=200, ftol=8 * eps, target=u[-1],
+        lambda x: cdf(x, k) - u[-1],
+        lambda x: pdf(x, k),
+        exact[-1] * 1.01,
+        0.0,
+        40.0,
+        atol=0.0,
+        rtol=4 * eps,
+        max_iter=200,
+        ftol=8 * eps,
+        target=u[-1],
     )
     assert bool(res.converged) and int(res.n_iter) <= 6
 

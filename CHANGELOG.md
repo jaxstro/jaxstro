@@ -13,6 +13,20 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
 
 ### Changed (breaking, pre-release)
 
+- **Removed `stats.safe_log`, `stats.safe_exp` and `stats.safe_div`.** They replaced
+  results silently: `safe_exp` capped the exponent at 100, `safe_log` clipped its
+  argument at 1e-30, `safe_div` replaced denominators below 1e-100. No package in the
+  ecosystem imported them. An argument outside a function's domain is now an error to
+  fix at its source.
+- **Convergence checks take explicit tolerances.** `stats.check_convergence(x_new,
+  x_old, *, rtol, atol)` tests `|dx| <= atol + rtol |x_old|`;
+  `optimization.convergence_summary` takes required `step_rtol`, `step_atol`,
+  `grad_atol`, `loss_rtol`, `loss_atol` (was `step_tol`, `grad_tol`, `loss_tol` with
+  hidden floors of 1e-12 and `max(|F|, 1)`). `stats.relative_error` and
+  `optimization.relative_step_norm` no longer floor the denominator (a change
+  relative to zero is `inf`). `objective_summary` reports NaN mean loss and RMSE for
+  zero total weight instead of dividing by one.
+
 - `inverse_cdf_draw`: table validity is now separate from draw validity, so under `vmap` over draws the weight and CDF arrays stay a single table. Before, the compiled temporaries grew as draws × grid (16.6 GB for 10^6 draws on a 1000-point grid); now 25 MB.
 - **`newton_ppf` removed; replaced by `certified_ppf(cdf, params, u, lo, hi)`.** The old
   solver ran a fixed 20-30 Newton steps with a clip to the support and a density floor,

@@ -141,7 +141,6 @@ enable_high_precision()
 import jax
 import jax.numpy as jnp
 from jaxstro.numerics.rootfinding import newton
-from jaxstro.numerics.stats import safe_log
 
 def scale_heights_at_fraction(fraction):
     # Keep x0 independent of fraction so the measured sensitivity comes from
@@ -151,7 +150,7 @@ def scale_heights_at_fraction(fraction):
 
 fraction = jnp.asarray(0.1)
 scale_heights = scale_heights_at_fraction(fraction)
-analytic_scale_heights = -safe_log(fraction)
+analytic_scale_heights = -jnp.log(fraction)
 
 # Compare automatic differentiation with an independent central difference.
 ad_grad = jax.grad(scale_heights_at_fraction)(fraction)
@@ -193,10 +192,10 @@ different contract.
 
 You just used three ideas without unpacking them: *why nondimensionalization
 improves a solve*, *why fixed iteration does not by itself prove a derivative*,
-and *why `safe_log` guards the analytic check*. These are developed in the
+and *why a converged root carries an exact implicit derivative*. These are developed in the
 Methods section.
 
 - Read [](../20-methods/methods.md), the ten-principle thesis on AD-safe numerics.
 - Then [](../20-methods/change-constraints-evolution/rootfinding.md) explains the distinct value and gradient
-  contracts for `bisect`, `newton`, and `newton_ppf`.
+  contracts for `bisect`, `newton`, `implicit_bracketed_root` and `certified_ppf`.
 - When you need a call signature, jump to [](../50-api/api.md).

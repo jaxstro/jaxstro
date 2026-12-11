@@ -90,23 +90,6 @@ def assert_grad_matches(f, x, *, eps=1e-6, atol=1e-6, rtol=1e-5):
 # stats
 # =============================================================================
 class TestStatsGradChecks:
-    def test_safe_log(self):
-        # Inputs well above the eps floor so the clip is inactive.
-        x = jnp.array([0.5, 1.0, 3.0])
-        assert_grad_matches(lambda v: jnp.sum(stats.safe_log(v)), x)
-
-    def test_safe_exp(self):
-        # Below max_exp so the clip is inactive.
-        x = jnp.array([-1.0, 0.0, 2.0])
-        assert_grad_matches(lambda v: jnp.sum(stats.safe_exp(v)), x)
-
-    def test_safe_div(self):
-        num = jnp.array([1.0, 2.0, -3.0])
-        den = jnp.array([2.0, 4.0, 5.0])
-        # Differentiate wrt numerator and denominator separately.
-        assert_grad_matches(lambda n: jnp.sum(stats.safe_div(n, den)), num)
-        assert_grad_matches(lambda d: jnp.sum(stats.safe_div(num, d)), den)
-
     def test_logsumexp(self):
         x = jnp.array([0.1, 1.3, -0.7, 2.2])
         assert_grad_matches(lambda v: stats.logsumexp(v), x)
@@ -589,9 +572,7 @@ class TestIntegrationGradChecks:
 
     def test_cumulative_trapz_dx_path(self):
         y0 = jnp.array([0.0, 1.0, 0.5, 2.0, 1.5])
-        assert_grad_matches(
-            lambda y: jnp.sum(quad.cumulative_trapezoid(y, dx=0.3)), y0
-        )
+        assert_grad_matches(lambda y: jnp.sum(quad.cumulative_trapezoid(y, dx=0.3)), y0)
 
     def test_cumulative_trapz_x_path(self):
         x = jnp.array([0.0, 0.3, 0.7, 1.0, 1.6])
