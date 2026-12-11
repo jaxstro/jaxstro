@@ -104,6 +104,9 @@ def gauss_kronrod_estimate_values(
     mean = value / 2.0
     resasc = node_weighted_sum(jnp.abs(values - mean), data.kronrod_weights)
     raw_error = jnp.abs(value - gauss_value)
+    # provenance: Piessens, de Doncker-Kapenga, Ueberhuber & Kahaner (1983), QUADPACK,
+    # routine QK21: error = resasc * min(1, (200 |K - G| / resasc)^1.5), bounded below
+    # by the rounding level 50 eps resabs. A published estimator, not a tuned constant.
     safe_resasc = jnp.where(resasc != 0.0, resasc, 1.0)
     rescaled = resasc * jnp.minimum(1.0, (200.0 * raw_error / safe_resasc) ** 1.5)
     stabilized = jnp.where((resasc != 0.0) & (raw_error != 0.0), rescaled, raw_error)

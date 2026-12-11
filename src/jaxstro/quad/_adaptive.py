@@ -186,6 +186,8 @@ def nested_rule_estimate_values(
     raw_error = jnp.abs(high_value - low_value)
     resabs = node_weighted_sum(jnp.abs(values), pair.high_weights)
     machine = jnp.finfo(pair.nodes.dtype)
+    # provenance: QUADPACK rounding level (Piessens et al. 1983, QK21): an error below
+    # 50 eps resabs cannot be resolved in this precision, so it is reported at that level.
     floor = jnp.where(
         resabs > machine.tiny / (50.0 * machine.eps),
         50.0 * machine.eps * resabs,
