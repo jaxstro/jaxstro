@@ -198,10 +198,10 @@
   ],
   "claim_boundary": "Replay evidence is first-order only. Astronomy fixtures are domain-neutral closed-form integrals, not sibling-package models.",
   "environment": {
-    "jax": "0.10.1",
+    "jax": "0.10.2",
     "jax_backend": "cpu",
     "jax_enable_x64": true,
-    "jaxlib": "0.10.1",
+    "jaxlib": "0.10.2",
     "machine": "arm64",
     "numpy": "2.4.6",
     "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
@@ -228,7 +228,7 @@
     },
     {
       "family": "rotated_smooth",
-      "replay_gradient": 1.0333333333333332,
+      "replay_gradient": 1.033333333333333,
       "value": 1.0333333333333332
     },
     {
@@ -253,17 +253,17 @@
     },
     {
       "family": "genz_continuous",
-      "replay_gradient": 0.7945088190600008,
+      "replay_gradient": 0.7945088190600007,
       "value": 0.7945088190600008
     },
     {
       "family": "genz_discontinuous",
-      "replay_gradient": 0.2772258096108065,
+      "replay_gradient": 0.27722580961080645,
       "value": 0.27722580961080645
     },
     {
       "family": "localized_peak",
-      "replay_gradient": 0.12507380258207249,
+      "replay_gradient": 0.12507380258207246,
       "value": 0.12507380258207243
     },
     {
