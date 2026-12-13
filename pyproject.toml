@@ -91,6 +91,7 @@ exclude = [
   "/docs/plans",
   "/docs/superpowers",
   "/docs/_build",
+  "/node_modules",
   "/laboratory",
   "/tests",
   "/.mypy_cache",
