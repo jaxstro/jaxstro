@@ -93,7 +93,7 @@ from jaxstro.contracts import get_callable_contract
 
 ## Unclassified callable surfaces
 
-The runtime export audit found **177** public callables without callable-level records:
+The runtime export audit found **180** public callables without callable-level records:
 
 - `jaxstro.atmospheres.acquisition_rows_to_markdown`
 - `jaxstro.atmospheres.build_bosz_index`
@@ -171,8 +171,11 @@ The runtime export audit found **177** public callables without callable-level r
 - `jaxstro.quad.interval_orientation`
 - `jaxstro.quad.map_domain`
 - `jaxstro.quad.map_interval`
+- `jaxstro.quad.scramble_integers`
 - `jaxstro.quad.simpson`
+- `jaxstro.quad.sobol_integer_points`
 - `jaxstro.quad.sorted_breakpoints`
+- `jaxstro.quad.tanh_sinh_nodes`
 - `jaxstro.quad.tolerance_threshold`
 - `jaxstro.quad.trapezoid`
 - `jaxstro.quantity.format_unit`

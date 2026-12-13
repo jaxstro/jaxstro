@@ -30,7 +30,7 @@ supporting contracts change.
 | Dimension | Grade | Evidence | Evidence-backed rationale | Deficiency preventing the next grade | Promotion evidence required |
 | --- | --- | --- | --- | --- | --- |
 | Research workflow coverage | B+ | [](../../40-workflows/investigations/investigations.md) | Three executable investigations connect public APIs to contracts, evidence, limitations, and warranted claims | Coverage is narrow relative to public callable breadth | More question-driven workflows with independent evidence artifacts |
-| Contract coverage | B+ | [](../../60-validation/qualified-core.md) and [](../../50-api/research-infrastructure/contracts.md) | A deliberately bounded qualified core and public modules have export-audited contracts | 235 public callables remain explicitly unclassified | Prioritized callable coverage with tested transform and failure claims |
+| Contract coverage | B+ | [](../../60-validation/qualified-core.md) and [](../../50-api/research-infrastructure/contracts.md) | A deliberately bounded qualified core and public modules have export-audited contracts | 180 public callables remain explicitly unclassified | Prioritized callable coverage with tested transform and failure claims |
 | Evidence linkage | A- | [](../../60-validation/evidence-index.md) | Computational evidence, source provenance, and scientific policy remain distinct and freshness checked | Evidence depth is uneven by module | Method-appropriate artifacts for consequential contracts |
 | Limitation coverage | B+ | [](../../40-workflows/reproducible-research/evidence-and-claim-boundaries.md) | Workflows and contracts record bounded non-claims | Limitation coverage is not generated for every public callable | A limitation-coverage ratchet tied to contract records |
 | Architecture and ownership | A | [](../direction/architecture.md) | The thin foundation and one-way ecosystem boundary are explicit | Consumer evidence for future abstractions is incomplete | Pinned multi-consumer ownership evidence |
@@ -69,7 +69,7 @@ and an unclassified symbol is not treated as supported.
 | --- | --- | ---: | --- |
 | Registered public modules | `N_module,contract` | 22 | modules |
 | Callable-level contracts | `N_callable,contract` | 18 | callables |
-| Explicitly unclassified public callables | `N_callable,unclassified` | 177 | callables |
+| Explicitly unclassified public callables | `N_callable,unclassified` | 180 | callables |
 | Module-inherited public record types | `N_symbol,inherited` | 168 | symbols |
 
 **Unified evidence infrastructure: implemented.** Computational measurements,
