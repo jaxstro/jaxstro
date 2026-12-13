@@ -19,7 +19,9 @@ def test_programs_compiled_in_two_threads_are_split_by_thread_and_phase():
     with CompileEvents(phase="a") as ev:
         main(x).block_until_ready()
         ev.phase = "b"
-        t = threading.Thread(target=lambda: side(x).block_until_ready(), name="side-thread")
+        t = threading.Thread(
+            target=lambda: side(x).block_until_ready(), name="side-thread"
+        )
         t.start()
         t.join()
     rec = ev.record()

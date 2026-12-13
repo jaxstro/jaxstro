@@ -16,9 +16,10 @@ this section covers package structure and responsibility.
 
 `jaxstro` is the ecosystem foundation. Its directly importable modules are
 `astrometry`, `atmospheres`, `composition`, `constants`, `contracts`, `coords`,
-`evidence`,
-`geometry`, `jaxconfig`, `numerics`, `optics`, `params`, `provenance`, `quad`, `quantity`,
-`spatial`, `spectra`, `testing`, `units`, and `winds`. It does not own simulations, survey
+`datastore`, `evidence`, `geometry`, `jaxconfig`, `numerics`, `optics`, `params`,
+`provenance`, `quad`, `quantity`, `registry`, `spatial`, `spectra`, `testing`, `units`,
+and `winds`. `datastore` is host-side file I/O (where a repository's untracked data
+live for every checkout) and imports no JAX. It does not own simulations, survey
 rendering, stellar evolution, or inference workflows. Domain packages depend on
 `jaxstro`; `jaxstro` never imports package-specific code back from them. That
 one-way rule keeps foundation changes auditable before they reach Gravax,

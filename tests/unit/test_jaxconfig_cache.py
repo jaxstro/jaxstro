@@ -61,7 +61,9 @@ def _entry(directory, name: str, size: int, read_at: float):
     return path
 
 
-def test_prune_removes_the_least_recently_read_entries_down_to_three_quarters(tmp_path) -> None:
+def test_prune_removes_the_least_recently_read_entries_down_to_three_quarters(
+    tmp_path,
+) -> None:
     """Catches the budget of 2026-10-04 lapsing, or a prune that removes the wrong entries. Five entries of
     400 bytes against a budget of 1000: the target is 750, so 2000 -> 1600 -> 1200 -> 800 -> 400, four
     removed oldest-read first and only the newest kept. Write order is the reverse of read order, so an
@@ -101,12 +103,17 @@ def test_a_prune_runs_once_per_interval(tmp_path, monkeypatch) -> None:
     cache_budget.prune_if_due(str(tmp_path))
     assert all(p.exists() for p in second)
     stamp = tmp_path / cache_budget.PRUNE_STAMP
-    os.utime(stamp, (now - cache_budget.PRUNE_INTERVAL - 1, now - cache_budget.PRUNE_INTERVAL - 1))
+    os.utime(
+        stamp,
+        (now - cache_budget.PRUNE_INTERVAL - 1, now - cache_budget.PRUNE_INTERVAL - 1),
+    )
     cache_budget.prune_if_due(str(tmp_path))
     assert sum(p.exists() for p in first + second) == 1
 
 
-def test_a_cache_hit_sets_the_entrys_access_time_and_the_prune_then_keeps_it(tmp_path) -> None:
+def test_a_cache_hit_sets_the_entrys_access_time_and_the_prune_then_keeps_it(
+    tmp_path,
+) -> None:
     """Catches a prune ordered by times the filesystem does not keep. On APFS a read leaves an entry's
     access time where its first read put it (measured 2026-11-24: a read at 07:14 left 02:44), and the
     prune removed the small programs every run uses while keeping 15.8 GB of large ones. Two entries with
@@ -133,7 +140,6 @@ def test_a_cache_hit_sets_the_entrys_access_time_and_the_prune_then_keeps_it(tmp
     assert _run(program) == "True 1 ['older-cache']"
 
 
-
 def test_prune_survives_an_entry_another_process_removed(tmp_path, monkeypatch):
     """Catches: two processes pruning one cache at once, the second dying on an entry the first removed
     (FileNotFoundError in a merge gate's leg, 2026-11-24). Independent value: the budget arithmetic, four entries
@@ -149,7 +155,9 @@ def test_prune_survives_an_entry_another_process_removed(tmp_path, monkeypatch):
     real_unlink = os.unlink
     stolen = []
 
-    def unlink(path):   # the other process removes the oldest entry between this one's listing and its unlink
+    def unlink(
+        path,
+    ):  # the other process removes the oldest entry between this one's listing and its unlink
         if not stolen:
             stolen.append(path)
             real_unlink(path)
@@ -157,5 +165,5 @@ def test_prune_survives_an_entry_another_process_removed(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cache_budget.os, "unlink", unlink)
     removed = cache_budget.prune_cache(str(tmp_path), max_bytes=200)
-    assert removed == 2                                          # this call's own
+    assert removed == 2  # this call's own
     assert sorted(p.name for p in tmp_path.iterdir()) == ["jit_f3-cache"]

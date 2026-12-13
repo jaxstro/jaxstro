@@ -25,7 +25,9 @@ def test_rayleigh_limit(m):
     r = _run(m, x)
     lorentz = (m**2 - 1) / (m**2 + 2)
     assert jnp.all(jnp.abs(r.q_abs / (4 * x * lorentz.imag) - 1) <= 20 * x**2)
-    assert jnp.all(jnp.abs(r.q_sca / (8 / 3 * x**4 * abs(lorentz) ** 2) - 1) <= 20 * x**2)
+    assert jnp.all(
+        jnp.abs(r.q_sca / (8 / 3 * x**4 * abs(lorentz) ** 2) - 1) <= 20 * x**2
+    )
     assert jnp.all(jnp.abs(r.g) <= x)
 
 
@@ -44,7 +46,10 @@ def test_batched_result_equals_single_runs():
     for i in range(x.shape[0]):
         single = _run(m, x[i : i + 1])
         for k in ("q_ext", "q_sca", "g"):
-            assert float(jnp.abs(getattr(batch, k)[i] / getattr(single, k)[0] - 1)) <= 1e-12
+            assert (
+                float(jnp.abs(getattr(batch, k)[i] / getattr(single, k)[0] - 1))
+                <= 1e-12
+            )
 
 
 def test_gradients_match_finite_differences_and_forward_mode():
@@ -55,7 +60,9 @@ def test_gradients_match_finite_differences_and_forward_mode():
     p0 = jnp.array([1.7, 0.3, 7.3])
     rev, fwd = jax.jacrev(f)(p0), jax.jacfwd(f)(p0)
     h = 1e-6
-    fd = jnp.stack([(f(p0 + h * e) - f(p0 - h * e)) / (2 * h) for e in jnp.eye(3)], axis=1)
+    fd = jnp.stack(
+        [(f(p0 + h * e) - f(p0 - h * e)) / (2 * h) for e in jnp.eye(3)], axis=1
+    )
     assert float(jnp.max(jnp.abs(rev - fwd))) <= 1e-14
     assert float(jnp.max(jnp.abs(rev / fd - 1))) <= 1e-6
     assert bool(jnp.array_equal(jax.jit(f)(p0), f(p0)))

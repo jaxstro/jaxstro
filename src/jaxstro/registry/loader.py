@@ -20,7 +20,6 @@ from typing import Any
 
 from .records import (
     VERIFICATION_LADDER,
-    verification_rank,
     AtlasDecisionRecord,
     AtlasRelationRecord,
     CaveatRecord,
@@ -31,6 +30,7 @@ from .records import (
     SourceBundle,
     SourceRecord,
     SymbolRecord,
+    verification_rank,
 )
 from .tables import ClaimRecord, EvidenceRecord, ImplementationRecord, MethodRecord
 
@@ -474,7 +474,9 @@ def require_status(
     for bibkey, equation_id in equations:
         try:
             resolved = resolve(
-                registry_root, bibkey, library_root=library_root,
+                registry_root,
+                bibkey,
+                library_root=library_root,
                 strict=library_root is not None,
             )
             status = effective_verification(resolved.bundle, equation_id)

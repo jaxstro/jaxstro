@@ -169,8 +169,15 @@ def _terminal_status(
     return jnp.where(~input_valid, KEPLER_STATUS_INVALID_INPUT, status)
 
 
-def _root(max_steps: int, residual_tolerance: float, alpha_bar: Array, rv_bar: Array, tau: Array,
-          input_valid: Array, has_angular_momentum: Array) -> _KeplerCarry:
+def _root(
+    max_steps: int,
+    residual_tolerance: float,
+    alpha_bar: Array,
+    rv_bar: Array,
+    tau: Array,
+    input_valid: Array,
+    has_angular_momentum: Array,
+) -> _KeplerCarry:
     """The universal anomaly of the scaled time-of-flight equation and its status: Newton from the better of two
     starts, then bisection for an elliptic pair Newton left unconverged.  Differentiated by :func:`_solved`."""
 
@@ -285,10 +292,19 @@ def _root(max_steps: int, residual_tolerance: float, alpha_bar: Array, rv_bar: A
     # (``execute`` is false), so stopping there is the same result (the derivative is :func:`_solved`'s).
     def unfinished(state: tuple[Array, _KeplerCarry]) -> Array:
         trip, carry = state
-        return (trip < max_steps) & input_valid & carry.finite & ~carry.singular & ~carry.converged
+        return (
+            (trip < max_steps)
+            & input_valid
+            & carry.finite
+            & ~carry.singular
+            & ~carry.converged
+        )
 
-    _, final = lax.while_loop(unfinished, lambda state: (state[0] + 1, newton_step(state[1], None)[0]),
-                              (jnp.asarray(0, dtype=jnp.int32), initial))
+    _, final = lax.while_loop(
+        unfinished,
+        lambda state: (state[0] + 1, newton_step(state[1], None)[0]),
+        (jnp.asarray(0, dtype=jnp.int32), initial),
+    )
 
     # On the centered principal elliptic period, the universal time-of-flight
     # residual is monotone and one full universal-anomaly period, +/- 2 pi /
@@ -363,32 +379,63 @@ def _root(max_steps: int, residual_tolerance: float, alpha_bar: Array, rv_bar: A
         finite=finite,
         singular=singular,
     )
-    return _KeplerCarry(*(jnp.where(use_safeguard, new, old) for new, old in zip(safeguarded, final, strict=True)))
+    return _KeplerCarry(
+        *(
+            jnp.where(use_safeguard, new, old)
+            for new, old in zip(safeguarded, final, strict=True)
+        )
+    )
 
 
 @partial(jax.custom_jvp, nondiff_argnums=(0, 1))
-def _solved(max_steps: int, residual_tolerance: float, alpha_bar: Array, rv_bar: Array, tau: Array,
-            input_valid: Array, has_angular_momentum: Array) -> _KeplerCarry:
+def _solved(
+    max_steps: int,
+    residual_tolerance: float,
+    alpha_bar: Array,
+    rv_bar: Array,
+    tau: Array,
+    input_valid: Array,
+    has_angular_momentum: Array,
+) -> _KeplerCarry:
     """:func:`_root` with the root's derivative from the implicit-function theorem: F(x; alpha, rv, tau) = 0 with
     dF/dx the radius, so dx = -(F_alpha d alpha + F_rv d rv + F_tau d tau) / r at a converged root (zero
     otherwise: the caller returns its input state there).  The iterations carry no derivative: a bisected root
     has none of its own, and Newton's unrolled derivative equals this one only at convergence."""
 
-    return _root(max_steps, residual_tolerance, alpha_bar, rv_bar, tau, input_valid, has_angular_momentum)
+    return _root(
+        max_steps,
+        residual_tolerance,
+        alpha_bar,
+        rv_bar,
+        tau,
+        input_valid,
+        has_angular_momentum,
+    )
 
 
 @_solved.defjvp
 def _solved_jvp(max_steps, residual_tolerance, primals, tangents):
     alpha_bar, rv_bar, tau, input_valid, has_angular_momentum = primals
     out = _solved(max_steps, residual_tolerance, *primals)
-    _, d_residual = jax.jvp(lambda a, r, t: _tof_residual_and_radius(out.anomaly, a, r, t)[0],
-                            (alpha_bar, rv_bar, tau), tangents[:3])
+    _, d_residual = jax.jvp(
+        lambda a, r, t: _tof_residual_and_radius(out.anomaly, a, r, t)[0],
+        (alpha_bar, rv_bar, tau),
+        tangents[:3],
+    )
     safe_radius = jnp.where(out.converged, out.radius, jnp.ones_like(out.radius))
-    d_anomaly = jnp.where(out.converged, -d_residual / safe_radius, jnp.zeros_like(d_residual))
+    d_anomaly = jnp.where(
+        out.converged, -d_residual / safe_radius, jnp.zeros_like(d_residual)
+    )
     integer = lambda x: np.zeros(jnp.shape(x), dtype=jax.dtypes.float0)  # noqa: E731
-    return out, _KeplerCarry(d_anomaly, jnp.zeros_like(out.residual), jnp.zeros_like(out.radius),
-                             integer(out.iterations), integer(out.converged), integer(out.finite),
-                             integer(out.singular))
+    return out, _KeplerCarry(
+        d_anomaly,
+        jnp.zeros_like(out.residual),
+        jnp.zeros_like(out.radius),
+        integer(out.iterations),
+        integer(out.converged),
+        integer(out.finite),
+        integer(out.singular),
+    )
 
 
 def universal_kepler_step(
@@ -474,8 +521,15 @@ def universal_kepler_step(
     tau = jnp.where(elliptic, reduced_tau, tau)
 
     angular_momentum_squared = jnp.sum(jnp.cross(position_bar, velocity_bar) ** 2)
-    final = _solved(max_steps, float(residual_tolerance), alpha_bar, rv_bar, tau, input_valid,
-                    angular_momentum_squared > 0.0)
+    final = _solved(
+        max_steps,
+        float(residual_tolerance),
+        alpha_bar,
+        rv_bar,
+        tau,
+        input_valid,
+        angular_momentum_squared > 0.0,
+    )
 
     z = alpha_bar * final.anomaly**2
     c, s = _stumpff_pair(z)

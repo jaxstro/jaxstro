@@ -36,7 +36,9 @@ def _pin_pdf(root: Path, library: Path, bibkey: str, content: bytes) -> str:
     pdf.write_bytes(content)
     digest = pdf_sha256(pdf)
     source = root / "sources" / bibkey / "source.toml"
-    text = source.read_text().replace('pdf_unavailable = "fixture"\n', f'pdf_sha256 = "{digest}"\n')
+    text = source.read_text().replace(
+        'pdf_unavailable = "fixture"\n', f'pdf_sha256 = "{digest}"\n'
+    )
     source.write_text(text)
     return digest
 
@@ -80,8 +82,11 @@ def test_gate_reports_every_offender(root: Path) -> None:
     with pytest.raises(RegistryError) as info:
         require_status(
             root,
-            [("alpha2001", "EQ-ALPHA-001"), ("beta2002", "EQ-BETA-001"),
-             ("alpha2001", "EQ-NOPE")],
+            [
+                ("alpha2001", "EQ-ALPHA-001"),
+                ("beta2002", "EQ-BETA-001"),
+                ("alpha2001", "EQ-NOPE"),
+            ],
             "cross-verified",
         )
     message = str(info.value)
@@ -93,11 +98,16 @@ def test_gate_reports_every_offender(root: Path) -> None:
 def test_gate_with_library_requires_the_pinned_pdf(root: Path, tmp_path: Path) -> None:
     library = tmp_path / "library"
     _pin_pdf(root, library, "alpha2001", b"%PDF-1.4 alpha")
-    require_status(root, [("alpha2001", "EQ-ALPHA-001")], "agent-verified", library_root=library)
+    require_status(
+        root, [("alpha2001", "EQ-ALPHA-001")], "agent-verified", library_root=library
+    )
     (library / "alpha2001.pdf").unlink()
     with pytest.raises(RegistryError, match="missing"):
         require_status(
-            root, [("alpha2001", "EQ-ALPHA-001")], "agent-verified", library_root=library
+            root,
+            [("alpha2001", "EQ-ALPHA-001")],
+            "agent-verified",
+            library_root=library,
         )
 
 
@@ -115,7 +125,8 @@ def test_weakest_coefficient_sets_the_status(root: Path) -> None:
     coeffs = root / "sources" / "alpha2001" / "coefficients.toml"
     coeffs.write_text(
         coeffs.read_text().replace(
-            'verification = "agent-verified"', 'verification = "needs-source-verification"'
+            'verification = "agent-verified"',
+            'verification = "needs-source-verification"',
         )
     )
     with pytest.raises(RegistryError, match="needs-source-verification"):

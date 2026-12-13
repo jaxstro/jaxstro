@@ -17,7 +17,6 @@ import jax
 import jax.numpy as jnp
 from jaxtyping import Array, Float
 
-
 __all__ = [
     "InverseCDFDraw",
     "inverse_cdf_draw",
@@ -70,10 +69,7 @@ def inverse_cdf_draw_checked(
     # weight and CDF arrays unbatched under ``vmap`` over draws (one table, not one
     # copy per draw: 4e6 draws on a 1000-point grid would otherwise hold 32 GB).
     table_valid = (
-        jnp.isfinite(total)
-        & (total > 0.0)
-        & jnp.all(weight >= 0.0)
-        & jnp.all(h > 0.0)
+        jnp.isfinite(total) & (total > 0.0) & jnp.all(weight >= 0.0) & jnp.all(h > 0.0)
     )
     unif_valid = (unif >= 0.0) & (unif <= 1.0)
     valid = table_valid & unif_valid

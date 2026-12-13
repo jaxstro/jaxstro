@@ -56,7 +56,9 @@ def test_import_resolution_fails_closed() -> None:
 
 def test_registry_rejects_duplicate_callable_ids() -> None:
     inventory = _inventory(
-        _callable("duplicate", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"),
+        _callable(
+            "duplicate", "jaxstro.numerics.rootfinding.safeguarded_bracketed_root"
+        ),
         _callable("duplicate", "jaxstro.numerics.rootfinding.certified_ppf"),
     )
     with pytest.raises(ValueError, match="duplicate contract id"):

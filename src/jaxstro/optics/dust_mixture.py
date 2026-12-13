@@ -43,7 +43,9 @@ class MixtureOptics(NamedTuple):
     g: Float[Array, "L"]  # scattering-weighted asymmetry
 
 
-def size_distribution_term_counts(wavelength_cm, radius_cm, refractive_index) -> tuple[int, int]:
+def size_distribution_term_counts(
+    wavelength_cm, radius_cm, refractive_index
+) -> tuple[int, int]:
     """Static (n_terms, n_start) covering every (radius, wavelength) pair (host side)."""
     lam = jnp.asarray(wavelength_cm, dtype=jnp.float64)
     a = jnp.asarray(radius_cm, dtype=jnp.float64)
@@ -74,12 +76,16 @@ def species_cross_sections(
 
     def one_wavelength(args):
         lam_k, m_k = args
-        q = mie_efficiencies(m_k, 2.0 * jnp.pi * a / lam_k, n_terms=n_terms, n_start=n_start)
+        q = mie_efficiencies(
+            m_k, 2.0 * jnp.pi * a / lam_k, n_terms=n_terms, n_start=n_start
+        )
         integrate = lambda f: trapezoid(f * weight, ln_a)  # noqa: E731
         return integrate(q.q_abs), integrate(q.q_sca), integrate(q.q_sca * q.g)
 
     s_abs, s_sca, s_sca_g = jax.lax.map(one_wavelength, (lam, m))
-    mass = trapezoid(4.0 / 3.0 * jnp.pi * jnp.asarray(rho_g_cm3, dtype=jnp.float64) * a3n, ln_a)
+    mass = trapezoid(
+        4.0 / 3.0 * jnp.pi * jnp.asarray(rho_g_cm3, dtype=jnp.float64) * a3n, ln_a
+    )
     return SpeciesCrossSections(s_abs, s_sca, s_sca_g, mass)
 
 

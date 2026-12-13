@@ -416,7 +416,10 @@ def test_diagnostic_vjp_projection_is_zero():
     assert pullback(jnp.asarray(1.0))[0] == 0.0
 
 
-def test_differentiated_parameter_hidden_in_integrand_closure_is_rejected():
+def test_differentiated_parameter_hidden_in_integrand_closure_is_exact():
+    """A traced parameter captured in the integrand's closure gets its tangent (the
+    replay path closure-converts it); d/dtheta int_0^1 theta x dx = 1/2."""
+
     def hidden(theta):
         return quad.integrate(
             lambda x: theta * x,
@@ -429,11 +432,10 @@ def test_differentiated_parameter_hidden_in_integrand_closure_is_rejected():
             gradient="replay",
         ).value
 
-    with pytest.raises(
-        (jax.errors.UnexpectedTracerError, ValueError),
-        match="closed-over|Tracer|tracer|nondiff",
-    ):
-        jax.grad(hidden)(2.0)
+    assert float(jax.grad(hidden)(2.0)) == pytest.approx(0.5, rel=1e-14)
+    assert float(jax.jit(jax.grad(jax.jit(hidden)))(2.0)) == pytest.approx(
+        0.5, rel=1e-14
+    )
 
 
 def test_same_parameter_is_supported_through_explicit_args():

@@ -15,8 +15,15 @@ pytestmark = pytest.mark.unit
 
 def _species(lam, a, a3n, m, rho):
     nt, ns = size_distribution_term_counts(lam, a, m)
-    return species_cross_sections(wavelength_cm=lam, radius_cm=a, a3_dn_dlna=a3n, refractive_index=m,
-                                  rho_g_cm3=rho, n_terms=nt, n_start=ns)
+    return species_cross_sections(
+        wavelength_cm=lam,
+        radius_cm=a,
+        a3_dn_dlna=a3n,
+        refractive_index=m,
+        rho_g_cm3=rho,
+        n_terms=nt,
+        n_start=ns,
+    )
 
 
 def test_single_size_gives_three_q_over_four_rho_a():
@@ -28,8 +35,12 @@ def test_single_size_gives_three_q_over_four_rho_a():
     x = 2 * jnp.pi * 1.0e-5 / lam
     nt, ns = mie_term_counts(m, x)
     q = mie_efficiencies(m, x, n_terms=nt, n_start=ns)
-    assert jnp.allclose(mix.kappa_abs_cm2_g, 3 * q.q_abs / (4 * rho * 1.0e-5), rtol=1e-12)
-    assert jnp.allclose(mix.kappa_sca_cm2_g, 3 * q.q_sca / (4 * rho * 1.0e-5), rtol=1e-12)
+    assert jnp.allclose(
+        mix.kappa_abs_cm2_g, 3 * q.q_abs / (4 * rho * 1.0e-5), rtol=1e-12
+    )
+    assert jnp.allclose(
+        mix.kappa_sca_cm2_g, 3 * q.q_sca / (4 * rho * 1.0e-5), rtol=1e-12
+    )
     assert jnp.allclose(mix.g, q.g, rtol=1e-12)
 
 
@@ -51,7 +62,13 @@ def test_mixture_combines_species_by_mass_and_scattering():
     s1 = _species(lam, a, a**0.5, jnp.array([1.7 + 0.03j]), 3.3)
     s2 = _species(lam, a, 2 * a**0.2, jnp.array([2.0 + 0.8j]), 1.8)
     mix = mixture_optics([s1, s2])
-    assert jnp.allclose(mix.kappa_abs_cm2_g, (s1.sigma_abs_cm2 + s2.sigma_abs_cm2) / (s1.mass_g + s2.mass_g), rtol=1e-14)
-    g_expected = (s1.sigma_sca_g_cm2 + s2.sigma_sca_g_cm2) / (s1.sigma_sca_cm2 + s2.sigma_sca_cm2)
+    assert jnp.allclose(
+        mix.kappa_abs_cm2_g,
+        (s1.sigma_abs_cm2 + s2.sigma_abs_cm2) / (s1.mass_g + s2.mass_g),
+        rtol=1e-14,
+    )
+    g_expected = (s1.sigma_sca_g_cm2 + s2.sigma_sca_g_cm2) / (
+        s1.sigma_sca_cm2 + s2.sigma_sca_cm2
+    )
     assert jnp.allclose(mix.g, g_expected, rtol=1e-14)
     assert bool(jnp.all((mix.g > 0) & (mix.g < 1)))

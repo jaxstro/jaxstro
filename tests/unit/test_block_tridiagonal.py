@@ -32,12 +32,12 @@ def _bands(n, b, seed):
 def _dense(lower, diag, upper):
     n, b = diag.shape[0], diag.shape[1]
     m = jnp.zeros((n * b, n * b))
-    for j in range(n):                       # test assembly of the reference, not traced
-        m = m.at[j * b:(j + 1) * b, j * b:(j + 1) * b].set(diag[j])
+    for j in range(n):  # test assembly of the reference, not traced
+        m = m.at[j * b : (j + 1) * b, j * b : (j + 1) * b].set(diag[j])
         if j > 0:
-            m = m.at[j * b:(j + 1) * b, (j - 1) * b:j * b].set(lower[j])
+            m = m.at[j * b : (j + 1) * b, (j - 1) * b : j * b].set(lower[j])
         if j < n - 1:
-            m = m.at[j * b:(j + 1) * b, (j + 1) * b:(j + 2) * b].set(upper[j])
+            m = m.at[j * b : (j + 1) * b, (j + 1) * b : (j + 2) * b].set(upper[j])
     return m
 
 
@@ -46,13 +46,17 @@ def _dense(lower, diag, upper):
 def test_matches_the_dense_solve(b, k):
     n = 9
     lower, diag, upper = _bands(n, b, seed=b)
-    rhs = jnp.asarray(np.random.default_rng(7).normal(size=(n, b) if k is None else (n, b, k)))
+    rhs = jnp.asarray(
+        np.random.default_rng(7).normal(size=(n, b) if k is None else (n, b, k))
+    )
     x = block_tridiagonal_solve(lower, diag, upper, rhs)
     dense = _dense(lower, diag, upper)
     ref = jnp.linalg.solve(dense, rhs.reshape(n * b, -1)).reshape(x.shape)
     off = float(jnp.max(jnp.abs(lower))) + float(jnp.max(jnp.abs(upper)))
-    assert off > 1.0                                      # excited: the bands couple cells
-    assert jnp.allclose(x, ref, rtol=1e-12, atol=1e-13), float(jnp.max(jnp.abs(x - ref)))
+    assert off > 1.0  # excited: the bands couple cells
+    assert jnp.allclose(x, ref, rtol=1e-12, atol=1e-13), float(
+        jnp.max(jnp.abs(x - ref))
+    )
     xt = block_tridiagonal_solve_transposed(lower, diag, upper, rhs)
     ref_t = jnp.linalg.solve(dense.T, rhs.reshape(n * b, -1)).reshape(x.shape)
     assert jnp.allclose(xt, ref_t, rtol=1e-12, atol=1e-13)
@@ -69,17 +73,23 @@ def test_the_implicit_adjoint_matches_differentiating_the_dense_solve():
         return jnp.sum(weights * solve(*args) ** 2)
 
     def dense_solve(lower, diag, upper, rhs):
-        return jnp.linalg.solve(_dense(lower, diag, upper), rhs.reshape(-1)).reshape(n, b)
+        return jnp.linalg.solve(_dense(lower, diag, upper), rhs.reshape(-1)).reshape(
+            n, b
+        )
 
     ours = jax.grad(lambda *a: loss(block_tridiagonal_solve, *a), argnums=(0, 1, 2, 3))(
-        lower, diag, upper, rhs)
+        lower, diag, upper, rhs
+    )
     ref = jax.grad(lambda *a: loss(dense_solve, *a), argnums=(0, 1, 2, 3))(
-        lower, diag, upper, rhs)
+        lower, diag, upper, rhs
+    )
     # The bands outside the matrix carry no derivative in either form.
     ref = (ref[0].at[0].set(0.0), ref[1], ref[2].at[-1].set(0.0), ref[3])
     for g, r in zip(ours, ref):
-        assert float(jnp.max(jnp.abs(r))) > 1e-3        # excited
-        assert jnp.allclose(g, r, rtol=1e-10, atol=1e-12), float(jnp.max(jnp.abs(g - r)))
+        assert float(jnp.max(jnp.abs(r))) > 1e-3  # excited
+        assert jnp.allclose(g, r, rtol=1e-10, atol=1e-12), float(
+            jnp.max(jnp.abs(g - r))
+        )
 
 
 def test_jit_and_vmap():
@@ -87,6 +97,7 @@ def test_jit_and_vmap():
     lower, diag, upper = _bands(n, b, seed=11)
     rhs = jnp.asarray(np.random.default_rng(12).normal(size=(4, n, b)))
     batched = jax.jit(jax.vmap(block_tridiagonal_solve, in_axes=(None, None, None, 0)))(
-        lower, diag, upper, rhs)
+        lower, diag, upper, rhs
+    )
     single = jnp.stack([block_tridiagonal_solve(lower, diag, upper, r) for r in rhs])
     assert jnp.allclose(batched, single, rtol=1e-13, atol=1e-14)

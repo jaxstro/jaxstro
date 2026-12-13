@@ -209,6 +209,12 @@ Compatibility and expansion helpers:
 - `clenshaw_curtis_nodes`
 - `hermite_e_basis`
 - `hermite_coefficients`
+- `tanh_sinh_nodes`: the nested tanh-sinh rule of a level on $(-1, 1)$; the nodes of
+  level $k-1$ are a subset of those of level $k$, so the two sums on one set of values
+  give the rule's own error estimate
+- `sobol_integer_points`: one exact integer Sobol prefix in Gray-code order
+- `scramble_integers`: one reproducible randomization (`DigitalShift`,
+  `LinearMatrixScramble` or `OwenScramble`) of exact integer Sobol points
 
 Domains and transformations:
 

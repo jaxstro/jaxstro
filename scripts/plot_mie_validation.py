@@ -46,7 +46,11 @@ def main() -> None:
         s = sweep["m"] == m
         x = sweep["x"][s]
         out = {}
-        for lo, hi in ((0, 10), (10, 1e3), (1e3, 1e5)):  # chunk by x: static series per chunk
+        for lo, hi in (
+            (0, 10),
+            (10, 1e3),
+            (1e3, 1e5),
+        ):  # chunk by x: static series per chunk
             c = (x >= lo) & (x < hi)
             r = _run(np.full(c.sum(), m), x[c])
             for k in names:
@@ -54,9 +58,13 @@ def main() -> None:
         color = f"C{idx}"
         for j, k in enumerate(names):
             ours = np.concatenate(out[k])
-            axes[0, j].semilogx(x, ours, color=color, lw=1, label=f"m = {m.real:g} + {m.imag:g} i")
+            axes[0, j].semilogx(
+                x, ours, color=color, lw=1, label=f"m = {m.real:g} + {m.imag:g} i"
+            )
             ref = sweep[k][s]
-            err = np.abs(ours - ref) / (np.maximum(np.abs(ref), 1e-3) if k == "g" else np.abs(ref))
+            err = np.abs(ours - ref) / (
+                np.maximum(np.abs(ref), 1e-3) if k == "g" else np.abs(ref)
+            )
             axes[1, j].loglog(x, np.maximum(err, 1e-17), color=color, lw=0.8)
         for n, kk, xx, *vals in rows:
             if complex(n, kk) != m:
@@ -69,12 +77,17 @@ def main() -> None:
     for j, lab in enumerate(labels):
         axes[0, j].set_ylabel(lab)
         axes[1, j].axhline(1e-10, color="k", ls="--", lw=1, label="tolerance 1e-10")
-        axes[1, j].set_ylabel(f"error in {lab}" + (" / max(|g|, 1e-3)" if j == 2 else " (relative)"))
+        axes[1, j].set_ylabel(
+            f"error in {lab}" + (" / max(|g|, 1e-3)" if j == 2 else " (relative)")
+        )
         axes[1, j].set_xlabel("size parameter x = 2 pi a / lambda")
     axes[0, 0].legend(fontsize=8)
     axes[1, 0].legend(["vs miepython 3.3.0 (lines)"], fontsize=8, loc="upper left")
-    fig.suptitle("jaxstro.optics.mie against miepython (lines, 200 x per m) and a 50-digit mpmath evaluation "
-                 "of Bohren & Huffman eq. 4.53 (markers)", fontsize=10)
+    fig.suptitle(
+        "jaxstro.optics.mie against miepython (lines, 200 x per m) and a 50-digit mpmath evaluation "
+        "of Bohren & Huffman eq. 4.53 (markers)",
+        fontsize=10,
+    )
     fig.tight_layout()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, dpi=130)

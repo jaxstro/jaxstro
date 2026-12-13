@@ -74,7 +74,10 @@ def test_probes_are_unbiased_over_probe_draws():
     theta = jnp.array([0.4, 0.7])
     exact = jax.grad(_exact_expectation)(theta)
     n = _X.shape[0]
-    est = sum(_enumerated_estimator_mean(theta, probes=jnp.array([i])) for i in range(n)) / n
+    est = (
+        sum(_enumerated_estimator_mean(theta, probes=jnp.array([i])) for i in range(n))
+        / n
+    )
     np.testing.assert_allclose(est, exact, rtol=1e-12)
 
 
@@ -117,7 +120,9 @@ def test_categorical_three_components_exact():
     for lab in itertools.product(range(3), repeat=4):
         lab = jnp.array(lab)
         w = jnp.prod(p0[jnp.arange(4), lab])
-        est = est + w * jax.grad(lambda t: categorical_label_surrogate(g, probs(t), lab))(t0)
+        est = est + w * jax.grad(
+            lambda t: categorical_label_surrogate(g, probs(t), lab)
+        )(t0)
     np.testing.assert_allclose(est, jax.grad(exact)(t0), rtol=1e-12)
 
 
@@ -136,7 +141,9 @@ def _genz_product(u):
 
 
 def test_rqmc_unbiased_and_reports_error():
-    est = rqmc_expectation(_genz_product, 6, key=jax.random.PRNGKey(1), level=7, replicates=32)
+    est = rqmc_expectation(
+        _genz_product, 6, key=jax.random.PRNGKey(1), level=7, replicates=32
+    )
     assert abs(float(est.mean) - 1.0) < 4.0 * float(est.stderr)
     assert est.replicate_means.shape == (32,)
 

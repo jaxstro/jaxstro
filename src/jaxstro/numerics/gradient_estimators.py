@@ -199,7 +199,9 @@ def rqmc_expectation(
             return jax.tree.map(lambda a, b: a + jnp.sum(b, axis=0), total, out), None
 
         zero = jax.tree.map(lambda s: jnp.zeros(s.shape, s.dtype), shapes)
-        total, _ = jax.lax.scan(body, zero, u.reshape(n_points // batch, batch, dimension))
+        total, _ = jax.lax.scan(
+            body, zero, u.reshape(n_points // batch, batch, dimension)
+        )
         return jax.tree.map(lambda x: x / n_points, total)
 
     reps = jax.lax.map(one_replicate, jnp.arange(replicates, dtype=jnp.uint32))

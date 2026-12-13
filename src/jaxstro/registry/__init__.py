@@ -52,6 +52,7 @@ from .loader import (
     ResolvedSource,
     available_bibkeys,
     default_registry_root,
+    effective_verification,
     load_atlas_decisions,
     load_atlas_relations,
     load_claims,
@@ -62,13 +63,13 @@ from .loader import (
     load_source,
     load_source_symbols,
     load_symbol_table,
-    effective_verification,
     pdf_sha256,
     require_status,
     resolve,
     source_directory,
 )
 from .records import (
+    VERIFICATION_LADDER,
     AnchorRecord,
     AtlasDecisionRecord,
     AtlasRelationRecord,
@@ -80,7 +81,6 @@ from .records import (
     SourceBundle,
     SourceRecord,
     SymbolRecord,
-    VERIFICATION_LADDER,
     verification_rank,
 )
 from .tables import ClaimRecord, EvidenceRecord, ImplementationRecord, MethodRecord

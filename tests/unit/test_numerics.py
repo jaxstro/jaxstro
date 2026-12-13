@@ -902,12 +902,12 @@ class TestCertifiedPPF:
 
         def ref(ui):
             ua, am, bm = mp.mpf(ui), mp.mpf(a), mp.mpf(b)
-            f = lambda al: (
-                (am ** (1 - al) + ua * (bm ** (1 - al) - am ** (1 - al)))
-                ** (  # noqa: E731
+
+            def f(al):
+                return (am ** (1 - al) + ua * (bm ** (1 - al) - am ** (1 - al))) ** (
                     1 / (1 - al)
                 )
-            )
+
             return float(mp.diff(f, mp.mpf(alpha0)))
 
         exact = jnp.array([ref(ui) for ui in u])

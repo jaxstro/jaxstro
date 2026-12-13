@@ -47,7 +47,9 @@ def main_checkout(checkout: Path) -> Path:
         return checkout
     line = dot_git.read_text().strip()
     if not line.startswith("gitdir:"):
-        raise ValueError(f"{dot_git} is neither a git directory nor a gitdir file: {line[:80]!r}")
+        raise ValueError(
+            f"{dot_git} is neither a git directory nor a gitdir file: {line[:80]!r}"
+        )
     gitdir = Path(line.removeprefix("gitdir:").strip())
     if not gitdir.is_absolute():
         gitdir = checkout / gitdir
@@ -68,16 +70,25 @@ def store_path(path: str | Path) -> Path:
     relative = path.relative_to(checkout)
     configured = os.environ.get(STORE_ENV)
     if configured:
-        return Path(configured).expanduser().resolve() / main_checkout(checkout).name / relative
+        return (
+            Path(configured).expanduser().resolve()
+            / main_checkout(checkout).name
+            / relative
+        )
     return main_checkout(checkout) / relative
 
 
 @functools.lru_cache(maxsize=4096)
 def _ignored(checkout: Path, relative: str) -> bool:
     """Whether git's ignore rules exclude ``relative`` in ``checkout`` (a tracked file never is)."""
-    done = subprocess.run(["git", "-C", str(checkout), "check-ignore", "-q", "--", relative], capture_output=True)
+    done = subprocess.run(
+        ["git", "-C", str(checkout), "check-ignore", "-q", "--", relative],
+        capture_output=True,
+    )
     if done.returncode not in (0, 1):
-        raise RuntimeError(f"git check-ignore failed in {checkout}: {done.stderr.decode().strip()}")
+        raise RuntimeError(
+            f"git check-ignore failed in {checkout}: {done.stderr.decode().strip()}"
+        )
     return done.returncode == 0
 
 
@@ -93,7 +104,11 @@ def locate(path: str | Path) -> Path:
     checkout = _checkout_root(path)
     if checkout is None:
         return path
-    return store_path(path) if _ignored(checkout, str(path.relative_to(checkout))) else path
+    return (
+        store_path(path)
+        if _ignored(checkout, str(path.relative_to(checkout)))
+        else path
+    )
 
 
 __all__ = ["STORE_ENV", "locate", "main_checkout", "store_path"]

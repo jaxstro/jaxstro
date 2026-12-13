@@ -58,9 +58,17 @@ class CompileEvents:
     counts: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     by_fun: dict[str, float] = field(default_factory=lambda: defaultdict(float))
     by_stage_fun: dict[str, dict[str, float]] = field(
-        default_factory=lambda: {"trace": defaultdict(float), "lower": defaultdict(float), "backend": defaultdict(float)})
+        default_factory=lambda: {
+            "trace": defaultdict(float),
+            "lower": defaultdict(float),
+            "backend": defaultdict(float),
+        }
+    )
     by_thread: dict[str, dict[str, float]] = field(
-        default_factory=lambda: defaultdict(lambda: dict.fromkeys(_STAGES.values(), 0.0)))
+        default_factory=lambda: defaultdict(
+            lambda: dict.fromkeys(_STAGES.values(), 0.0)
+        )
+    )
     phase: str = ""
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _active: bool = False
@@ -81,7 +89,9 @@ class CompileEvents:
                 self.by_fun[fun] += duration_secs
             self.by_stage_fun[stage][fun] += duration_secs
             thread = threading.current_thread().name
-            self.by_thread[f"{self.phase}:{thread}" if self.phase else thread][stage] += duration_secs
+            self.by_thread[f"{self.phase}:{thread}" if self.phase else thread][
+                stage
+            ] += duration_secs
 
     def _on_event(self, event: str, **kwargs: Any) -> None:
         if self._active:
@@ -113,8 +123,14 @@ class CompileEvents:
         }
         top = _top(self.by_fun, 3)
         rank = range(1, len(top) + 1)
-        out.update(zip(map(f"{prefix}top{{}}_compile_s".format, rank), map(itemgetter(1), top)))
-        out.update(zip(map(f"{prefix}top{{}}_compile_fn".format, rank), map(itemgetter(0), top)))
+        out.update(
+            zip(map(f"{prefix}top{{}}_compile_s".format, rank), map(itemgetter(1), top))
+        )
+        out.update(
+            zip(
+                map(f"{prefix}top{{}}_compile_fn".format, rank), map(itemgetter(0), top)
+            )
+        )
         return out
 
     def record(self, top: int = 5) -> dict[str, Any]:
@@ -124,10 +140,22 @@ class CompileEvents:
             out: dict[str, Any] = dict(self.summary())
             out["cache_retrieval_s"] = self.seconds[CACHE_RETRIEVAL]
             # copies: the listeners keep adding to the live tables after the record is taken
-            out["by_thread"] = dict(zip(self.by_thread, map(dict, self.by_thread.values())))
+            out["by_thread"] = dict(
+                zip(self.by_thread, map(dict, self.by_thread.values()))
+            )
             stages = list(self.by_stage_fun)
-            out["top_programs"] = dict(zip(stages, map(_top, self.by_stage_fun.values(), [top] * len(stages))))
+            out["top_programs"] = dict(
+                zip(stages, map(_top, self.by_stage_fun.values(), [top] * len(stages)))
+            )
         return out
 
 
-__all__ = ["BACKEND", "CACHE_HIT", "CACHE_MISS", "CACHE_SAVED", "CompileEvents", "LOWER", "TRACE"]
+__all__ = [
+    "BACKEND",
+    "CACHE_HIT",
+    "CACHE_MISS",
+    "CACHE_SAVED",
+    "CompileEvents",
+    "LOWER",
+    "TRACE",
+]

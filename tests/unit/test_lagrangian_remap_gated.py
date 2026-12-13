@@ -21,8 +21,13 @@ _GATED = jax.jit(lr.gated_slopes)
 @jax.jit
 def _ratio_on_grid(t):
     """max over b / a = t in (0, 1] of ave(1, t) / t (t the smaller difference)."""
-    return lr.gated_slopes(jnp.stack([jnp.zeros_like(t), jnp.ones_like(t), 1.0 + t], axis=0),
-                           jnp.ones(3))[1] / t
+    return (
+        lr.gated_slopes(
+            jnp.stack([jnp.zeros_like(t), jnp.ones_like(t), 1.0 + t], axis=0),
+            jnp.ones(3),
+        )[1]
+        / t
+    )
 
 
 def test_slope_is_zero_beside_a_flat_neighbour_and_at_an_extremum():
@@ -30,10 +35,14 @@ def test_slope_is_zero_beside_a_flat_neighbour_and_at_an_extremum():
     with eps > 0 does (0.41 of a 3.5e-3 relative step at eps^2 = 2.7e-5): a split child then exceeds its flat neighbour
     and makes a new extremum (the stellax He-1 hydrogen inversions of 2026-10-23)."""
     dm = jnp.ones(5)
-    stair = jnp.array([0.610, 0.610, 0.6123, 0.6123, 0.6123])    # a step with flat cells on both sides
-    peak = jnp.array([0.10, 0.20, 0.30, 0.25, 0.20])              # a maximum in cell 2
+    stair = jnp.array(
+        [0.610, 0.610, 0.6123, 0.6123, 0.6123]
+    )  # a step with flat cells on both sides
+    peak = jnp.array([0.10, 0.20, 0.30, 0.25, 0.20])  # a maximum in cell 2
     s = lr.gated_slopes(stair, dm, relative=True)
-    np.testing.assert_array_equal(np.asarray(s), 0.0)            # every interior cell has a flat neighbour
+    np.testing.assert_array_equal(
+        np.asarray(s), 0.0
+    )  # every interior cell has a flat neighbour
     s = lr.gated_slopes(peak, dm, relative=True)
     assert float(s[2]) == 0.0 and float(s[1]) > 0.0 and float(s[3]) < 0.0
 
@@ -51,9 +60,15 @@ def test_slope_bound_is_the_derived_one_and_children_stay_inside_their_neighbour
     assert abs(float(t[np.argmax(r)]) - 0.426) < 0.005
     rng = np.random.default_rng(3)
     n = 200000
-    dm = np.exp(rng.uniform(np.log(1 / 2.5), 0.0, n))            # masses in [0.4, 1]: adjacent ratio up to 2.5
-    step = np.where(rng.random(n) < 0.7, rng.uniform(0.0, np.log(10.0), n), 0.0)   # flat runs and steps to x10
-    q = np.exp(np.cumsum(step) % 600.0 - 300.0)                  # monotone pieces; the wrap is skipped below
+    dm = np.exp(
+        rng.uniform(np.log(1 / 2.5), 0.0, n)
+    )  # masses in [0.4, 1]: adjacent ratio up to 2.5
+    step = np.where(
+        rng.random(n) < 0.7, rng.uniform(0.0, np.log(10.0), n), 0.0
+    )  # flat runs and steps to x10
+    q = np.exp(
+        np.cumsum(step) % 600.0 - 300.0
+    )  # monotone pieces; the wrap is skipped below
     s = np.asarray(_GATED(jnp.asarray(q), jnp.asarray(dm)))
     lo, hi = np.minimum(q[:-2], q[2:]), np.maximum(q[:-2], q[2:])
     mono = (q[2:] >= q[1:-1]) & (q[1:-1] >= q[:-2])
@@ -70,11 +85,15 @@ def test_gate_matches_its_formula_and_is_central_on_smooth_data():
     q = jnp.concatenate([jnp.zeros(1), jnp.cumsum(jnp.stack([a, b], axis=1).ravel())])
     # three-cell windows with unit masses: a, b are the plain differences divided by the rms (non-relative mode)
     for k in range(1, 20):
-        w = q[k - 1:k + 2]
+        w = q[k - 1 : k + 2]
         rms = jnp.sqrt(jnp.mean(w * w))
         aa, bb = (w[1] - w[0]) / rms, (w[2] - w[1]) / rms
-        np.testing.assert_allclose(float(lr.gated_slopes(w, jnp.ones(3))[1]), float(rms * _gate(aa, bb)),
-                                   rtol=1e-13, atol=1e-300)
+        np.testing.assert_allclose(
+            float(lr.gated_slopes(w, jnp.ones(3))[1]),
+            float(rms * _gate(aa, bb)),
+            rtol=1e-13,
+            atol=1e-300,
+        )
     for delta in (0.3, 0.1, 0.03):
         m = 1e-3
         a1, b1 = m * (1 + delta / 2), m * (1 - delta / 2)
@@ -85,8 +104,10 @@ def test_gate_matches_its_formula_and_is_central_on_smooth_data():
 def test_slope_is_c2_where_a_difference_changes_sign():
     """Fails if the slope has a kink where a one-sided difference crosses zero (as eq (37) with eps -> 0, whose
     d ave / d b jumps from 0 to 1 at b = 0): its second derivative is continuous there and its first is 0."""
+
     def ave(b):
         return lr.gated_slopes(jnp.stack([0.0, 1.0, 1.0 + b]), jnp.ones(3))[1]
+
     d1, d2 = jax.jit(jax.grad(ave)), jax.jit(jax.grad(jax.grad(ave)))
     for b in (-1e-6, 0.0, 1e-6):
         assert abs(float(d1(jnp.float64(b)))) < 1e-9
@@ -105,21 +126,30 @@ def test_zero_sum_projection_keeps_zero_slopes_signs_and_its_growth_bound():
     there, and the 1e-12 smoothing of sigma tried on 2026-10-23 a second derivative of order 1e12."""
     rng = np.random.default_rng(6)
     n, k = 20000, 6
-    neg = rng.random((n, k)) < rng.random((n, 1))                 # rows from all positive to all negative
-    s = np.where(neg, -1.0, 1.0) * np.abs(rng.normal(size=(n, k))) * 10.0 ** rng.uniform(-8, 0, (n, k))
+    neg = rng.random((n, k)) < rng.random(
+        (n, 1)
+    )  # rows from all positive to all negative
+    s = (
+        np.where(neg, -1.0, 1.0)
+        * np.abs(rng.normal(size=(n, k)))
+        * 10.0 ** rng.uniform(-8, 0, (n, k))
+    )
     s[rng.random((n, k)) < 0.3] = 0.0
     p = np.asarray(_PROJECT(jnp.asarray(s)))
     assert np.all(np.abs(p.sum(axis=1)) <= 1e-15 * np.abs(s).sum(axis=1))
     assert np.all(p[s == 0.0] == 0.0) and np.all(p * s >= 0.0)
     assert np.all(np.abs(p) <= 0.5 * (1.0 + np.sqrt(2.0)) * np.abs(s) * (1.0 + 1e-15))
     worst = np.asarray(_PROJECT(jnp.array([np.sqrt(2.0) - 1.0, -1.0])))
-    np.testing.assert_allclose(worst[0] / (np.sqrt(2.0) - 1.0), 0.5 * (1.0 + np.sqrt(2.0)), rtol=1e-14)
+    np.testing.assert_allclose(
+        worst[0] / (np.sqrt(2.0) - 1.0), 0.5 * (1.0 + np.sqrt(2.0)), rtol=1e-14
+    )
     np.testing.assert_array_equal(np.asarray(_PROJECT(jnp.zeros((1, 3)))), 0.0)
     g = jax.grad(lambda v: jnp.sum(lr.zero_sum_slopes(v) ** 2))(jnp.zeros(3))
     assert np.all(np.isfinite(np.asarray(g)))
 
     def first(t):
         return lr.zero_sum_slopes(jnp.stack([1.0 + t, -1.0, 0.5, -0.5]))[0]
+
     d2 = jax.jit(jax.grad(jax.grad(first)))
     curv = [float(d2(jnp.float64(t))) for t in (-1e-6, 0.0, 1e-6)]
     assert max(abs(c) for c in curv) < 10.0 and abs(curv[2] - curv[0]) < 1e-4, curv
@@ -166,6 +196,7 @@ def test_slope_derivative_does_not_depend_on_round_off():
 
     def s(dq2):
         return lr.gated_slopes(q0.at[2].add(dq2), jnp.ones(3))[1]
+
     ad = float(jax.jit(jax.grad(s))(jnp.float64(0.0)))
     h = 1e-9
     fd = float((s(h) - s(-h)) / (2 * h))

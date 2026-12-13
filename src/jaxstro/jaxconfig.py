@@ -131,8 +131,11 @@ def _record_cache_reads() -> None:
         cls, suffix = lru_cache.LRUCache, lru_cache._CACHE_SUFFIX
         original = cls.get
     except (ImportError, AttributeError) as error:
-        warnings.warn(f"jaxstro: JAX's cache reads are not recorded ({error}); the cache prune "
-                      "orders by filesystem access times", stacklevel=2)
+        warnings.warn(
+            f"jaxstro: JAX's cache reads are not recorded ({error}); the cache prune "
+            "orders by filesystem access times",
+            stacklevel=2,
+        )
         return
     if getattr(original, "_jaxstro_records_reads", False):
         return

@@ -144,6 +144,7 @@ ignore = [
 # F821 (undefined name) only where jaxtyping dimension names appear in string
 # annotations; everywhere else an undefined name is a bug.
 "src/jaxstro/coords.py" = ["F821"]
+"src/jaxstro/numerics/gradient_estimators.py" = ["F821"]
 "src/jaxstro/numerics/meshes.py" = ["F821"]
 "src/jaxstro/numerics/operators.py" = ["F821"]
 "src/jaxstro/numerics/random.py" = ["F821"]
@@ -182,4 +183,5 @@ markers = [
     "validation: scientific validation (FD-vs-AD numerical truth, convergence)",
     "slow: expensive tests excluded from the fast gate",
     "docs_build: reads the rendered site; runs in the docs stage after the strict build",
+    "external_comparator: builds third-party comparator environments (Tasmanian from source, torch); run with the laboratory comparison, not in the CI gate",
 ]

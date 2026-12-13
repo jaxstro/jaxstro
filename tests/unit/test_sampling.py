@@ -34,7 +34,9 @@ class TestExactness:
     """The draw inverts the tabulated (piecewise-linear) density exactly."""
 
     def test_uniform_density_on_nonuniform_grid(self):
-        d = jax.vmap(lambda u: inverse_cdf_draw(jnp.ones_like(NU_GRID), NU_GRID, u))(UNIFS)
+        d = jax.vmap(lambda u: inverse_cdf_draw(jnp.ones_like(NU_GRID), NU_GRID, u))(
+            UNIFS
+        )
         assert jnp.allclose(d, UNIFS, rtol=0.0, atol=1e-15)
 
     def test_linear_density_is_exact_sqrt(self):
@@ -73,7 +75,9 @@ class TestValidity:
         w = jnp.ones_like(GRID).at[10].set(-0.1)
         assert not bool(inverse_cdf_draw_checked(w, GRID, jnp.asarray(0.5)).valid)
         for u in (-0.01, 1.01):
-            assert jnp.isnan(inverse_cdf_draw(jnp.ones_like(GRID), GRID, jnp.asarray(u)))
+            assert jnp.isnan(
+                inverse_cdf_draw(jnp.ones_like(GRID), GRID, jnp.asarray(u))
+            )
 
     def test_masked_invalid_lane_keeps_finite_gradients(self):
         def masked(w):

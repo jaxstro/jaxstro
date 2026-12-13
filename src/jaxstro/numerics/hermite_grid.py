@@ -75,7 +75,9 @@ def hermite_grid_nodes(
         raise ValueError("hermite_grid_nodes values rank must equal the number of axes")
     for k, a in enumerate(axes):
         if a.ndim != 1 or a.shape[0] < 2 or vals.shape[k] != a.shape[0]:
-            raise ValueError("hermite_grid_nodes axes must be 1D, length >= 2, matching values")
+            raise ValueError(
+                "hermite_grid_nodes axes must be 1D, length >= 2, matching values"
+            )
     data = vals[..., None]
     for k, a in enumerate(axes):
         if slopes == "pchip":
@@ -136,12 +138,7 @@ def _eval_core(axes, nodes, xi, *, boundary):
         block = jnp.transpose(block, perm)
         letters = "abcdefgh"[: 2 * nd]
         node_l, type_l = letters[:nd], letters[nd:]
-        spec = (
-            letters
-            + ","
-            + ",".join(node_l[k] + type_l[k] for k in range(nd))
-            + "->"
-        )
+        spec = letters + "," + ",".join(node_l[k] + type_l[k] for k in range(nd)) + "->"
         val = jnp.einsum(spec, block, *mats)
         return jnp.where(outside, jnp.nan, val) if boundary == "nan" else val
 

@@ -47,7 +47,9 @@ def _sweep(lower, diag, upper, rhs):
         c_prev, d_prev = carry
         l_j, d_j, u_j, f_j = row
         schur = d_j - l_j @ c_prev
-        packed = jnp.linalg.solve(schur, jnp.concatenate([u_j, f_j - l_j @ d_prev], axis=1))
+        packed = jnp.linalg.solve(
+            schur, jnp.concatenate([u_j, f_j - l_j @ d_prev], axis=1)
+        )
         c_j, d_j_out = packed[:, :b], packed[:, b:]
         return (c_j, d_j_out), (c_j, d_j_out)
 

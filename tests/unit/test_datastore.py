@@ -44,10 +44,15 @@ def test_a_main_checkout_path_is_unchanged(repo, monkeypatch):
     assert datastore.store_path(main / "data" / "a" / "b") == main / "data" / "a" / "b"
 
 
-def test_the_store_variable_stands_in_for_the_main_checkout(repo, monkeypatch, tmp_path):
+def test_the_store_variable_stands_in_for_the_main_checkout(
+    repo, monkeypatch, tmp_path
+):
     _, worktree = repo
     monkeypatch.setenv(datastore.STORE_ENV, str(tmp_path))
-    assert datastore.store_path(worktree / "data" / "x.npz") == tmp_path.resolve() / "pkg" / "data" / "x.npz"
+    assert (
+        datastore.store_path(worktree / "data" / "x.npz")
+        == tmp_path.resolve() / "pkg" / "data" / "x.npz"
+    )
 
 
 def test_git_decides_where_a_file_lives(repo, monkeypatch):
@@ -55,7 +60,9 @@ def test_git_decides_where_a_file_lives(repo, monkeypatch):
     main, worktree = repo
     monkeypatch.delenv(datastore.STORE_ENV, raising=False)
     assert datastore.locate(worktree / "tracked.txt") == worktree / "tracked.txt"
-    assert datastore.locate(worktree / "big" / "table.npz") == main / "big" / "table.npz"
+    assert (
+        datastore.locate(worktree / "big" / "table.npz") == main / "big" / "table.npz"
+    )
     assert datastore.locate(worktree / "notes.md") == worktree / "notes.md"
 
 

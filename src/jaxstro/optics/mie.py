@@ -66,7 +66,9 @@ def mie_term_counts(m, x) -> tuple[int, int]:
     x_max = float(jnp.max(jnp.asarray(x)))
     y_max = float(jnp.max(jnp.abs(jnp.asarray(m) * jnp.asarray(x))))
     n_terms = n_stop(x_max)
-    return n_terms, max(n_terms, math.ceil(y_max)) + 15 + math.ceil(2.0 * math.sqrt(y_max))
+    return n_terms, max(n_terms, math.ceil(y_max)) + 15 + math.ceil(
+        2.0 * math.sqrt(y_max)
+    )
 
 
 def mie_efficiencies(
@@ -77,7 +79,9 @@ def mie_efficiencies(
     static; `mie_term_counts` gives the values for a batch."""
     if n_start < n_terms:
         raise ValueError("n_start must be >= n_terms")
-    m, x = jnp.broadcast_arrays(jnp.asarray(m, dtype=jnp.complex128), jnp.asarray(x, dtype=jnp.float64))
+    m, x = jnp.broadcast_arrays(
+        jnp.asarray(m, dtype=jnp.complex128), jnp.asarray(x, dtype=jnp.float64)
+    )
     shape = x.shape
     m, x = m.reshape(-1), x.reshape(-1)
     y = m * x
@@ -88,15 +92,21 @@ def mie_efficiencies(
     def down(d, n):
         return n / y - 1.0 / (d + n / y), None
 
-    d_top, _ = jax.lax.scan(down, jnp.zeros_like(y), jnp.arange(n_start, n_terms, -1, dtype=jnp.float64))
+    d_top, _ = jax.lax.scan(
+        down, jnp.zeros_like(y), jnp.arange(n_start, n_terms, -1, dtype=jnp.float64)
+    )
 
     def down_keep(d, n):
         d_prev = n / y - 1.0 / (d + n / y)  # D_{n-1}
         return d_prev, d_prev
 
     # Step n gives D_{n-1}: d_rev[k] = D_{n_terms - 1 - k}, k = 0 .. n_terms - 1 (ends at D_0).
-    _, d_rev = jax.lax.scan(down_keep, d_top, jnp.arange(n_terms, 0, -1, dtype=jnp.float64))
-    d_n = jnp.concatenate([d_rev[::-1][1:], d_top[None, :]], axis=0)  # D_1 .. D_{n_terms}
+    _, d_rev = jax.lax.scan(
+        down_keep, d_top, jnp.arange(n_terms, 0, -1, dtype=jnp.float64)
+    )
+    d_n = jnp.concatenate(
+        [d_rev[::-1][1:], d_top[None, :]], axis=0
+    )  # D_1 .. D_{n_terms}
 
     # psi_n(x) for n > floor(x): R_n psi_{n-1}, with R_n = psi_n / psi_{n-1} by downward
     # recurrence R_n = 1 / ((2n + 1)/x - R_{n+1}) (stable), from the same start. The upward
@@ -109,13 +119,17 @@ def mie_efficiencies(
     def ratio(r, n):
         return 1.0 / ((2.0 * n + 1.0) / x - r), None
 
-    r_top, _ = jax.lax.scan(ratio, jnp.zeros_like(x), jnp.arange(n_start, n_terms, -1, dtype=jnp.float64))
+    r_top, _ = jax.lax.scan(
+        ratio, jnp.zeros_like(x), jnp.arange(n_start, n_terms, -1, dtype=jnp.float64)
+    )
 
     def ratio_keep(r, n):
         r_n = 1.0 / ((2.0 * n + 1.0) / x - r)  # R_n from R_{n+1}
         return r_n, r_n
 
-    _, r_rev = jax.lax.scan(ratio_keep, r_top, jnp.arange(n_terms, 0, -1, dtype=jnp.float64))
+    _, r_rev = jax.lax.scan(
+        ratio_keep, r_top, jnp.arange(n_terms, 0, -1, dtype=jnp.float64)
+    )
     r_n = r_rev[::-1]  # R_1 .. R_{n_terms}
 
     def up(carry, inputs):
@@ -130,17 +144,46 @@ def mie_efficiencies(
         b = jnp.where(active, (db * psi - psi1) / (db * xi - xi1), 0.0)
         ext = ext + (2.0 * n + 1.0) * jnp.real(a + b)
         sca = sca + (2.0 * n + 1.0) * (jnp.abs(a) ** 2 + jnp.abs(b) ** 2)
-        asy = asy + jnp.where(
-            n > 1.0, (n - 1.0) * (n + 1.0) / n * jnp.real(a_prev * jnp.conj(a) + b_prev * jnp.conj(b)), 0.0
-        ) + (2.0 * n + 1.0) / (n * (n + 1.0)) * jnp.real(a * jnp.conj(b))
+        asy = (
+            asy
+            + jnp.where(
+                n > 1.0,
+                (n - 1.0)
+                * (n + 1.0)
+                / n
+                * jnp.real(a_prev * jnp.conj(a) + b_prev * jnp.conj(b)),
+                0.0,
+            )
+            + (2.0 * n + 1.0) / (n * (n + 1.0)) * jnp.real(a * jnp.conj(b))
+        )
         # Freeze the recurrences past N_stop so the upward psi, chi stay finite.
         keep = lambda new, old: jnp.where(active, new, old)  # noqa: E731
-        carry = (keep(psi1, psi0), keep(psi, psi1), keep(chi1, chi0), keep(chi, chi1), a, b, ext, sca, asy)
+        carry = (
+            keep(psi1, psi0),
+            keep(psi, psi1),
+            keep(chi1, chi0),
+            keep(chi, chi1),
+            a,
+            b,
+            ext,
+            sca,
+            asy,
+        )
         return carry, None
 
     zeros = jnp.zeros_like(x)
     czeros = jnp.zeros_like(y)
-    carry0 = (jnp.cos(x), jnp.sin(x), -jnp.sin(x), jnp.cos(x), czeros, czeros, zeros, zeros, zeros)
+    carry0 = (
+        jnp.cos(x),
+        jnp.sin(x),
+        -jnp.sin(x),
+        jnp.cos(x),
+        czeros,
+        czeros,
+        zeros,
+        zeros,
+        zeros,
+    )
     (_, _, _, _, _, _, ext, sca, asy), _ = jax.lax.scan(
         up, carry0, (jnp.arange(1, n_terms + 1, dtype=jnp.float64), d_n, r_n)
     )

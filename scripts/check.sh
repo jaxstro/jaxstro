@@ -33,7 +33,7 @@ stage_docs() {
 
 stage_tests() {
   sync_dev
-  $RUN pytest -m "not slow and not docs_build" -q "tests/$1"
+  $RUN pytest -m "not slow and not docs_build and not external_comparator" -q "tests/$1"
 }
 
 # Test files that import a [data] or [viz] package skip in the tier stages,

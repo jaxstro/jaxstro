@@ -97,6 +97,7 @@ def test_scipy_sobol_adapter_is_bit_exact(dimension):
     assert record["evaluations"] == 256
 
 
+@pytest.mark.external_comparator
 def test_external_comparator_adapters_execute_and_match_truth():
     adapters = _load_adapters()
     records = [

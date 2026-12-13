@@ -550,8 +550,8 @@ def test_reviewed_runtime_boundaries_are_stated_explicitly() -> None:
     )
     assert "Huber is $C^1$ but not $C^2$" in optimization
     assert "curvature and Hessian" in optimization
-    assert "$s_0>0$" in optimization
-    assert "`scale_floor=1e-12`" in optimization
+    assert "there is no default and no hidden floor" in optimization
+    assert "scale_floor" not in optimization
 
     rootfinding = " ".join(_page("change-constraints-evolution/rootfinding.md").split())
     assert "default `max_steps=50`" in rootfinding

@@ -32,8 +32,10 @@ def _child_error(slopes, n):
     q = _avg(f, mf[:-1], mf[1:])
     s = float(slopes(jnp.asarray(q), jnp.asarray(dm))[k - 1])
     lo, mid, hi = mf[k - 1 : k], 0.5 * (mf[k - 1 : k] + mf[k : k + 1]), mf[k : k + 1]
-    return max(abs(q[k - 1] - s * dm[k - 1] / 4 - _avg(f, lo, mid)[0]),
-               abs(q[k - 1] + s * dm[k - 1] / 4 - _avg(f, mid, hi)[0]))
+    return max(
+        abs(q[k - 1] - s * dm[k - 1] / 4 - _avg(f, lo, mid)[0]),
+        abs(q[k - 1] + s * dm[k - 1] / 4 - _avg(f, mid, hi)[0]),
+    )
 
 
 def test_children_beside_a_jump_are_second_order():
@@ -55,14 +57,20 @@ def test_bound_zero_at_extremum_and_beside_a_flat_cell():
     exactly flat neighbour (a split child would make a composition inversion). Three equal cells (0, 1, 1 + t): the
     slope is ave(1, t) = t (1 + t) / (1 + t^2), whose maximum over t > 1 is the bound, at t = 1 + sqrt 2."""
     t = jnp.logspace(-3, 3, 4001)
-    up = np.asarray(_MID(jnp.stack([jnp.zeros_like(t), jnp.ones_like(t), 1.0 + t], axis=1)))
+    up = np.asarray(
+        _MID(jnp.stack([jnp.zeros_like(t), jnp.ones_like(t), 1.0 + t], axis=1))
+    )
     ratio = up / np.minimum(1.0, np.asarray(t))
     bound = 0.5 * (1.0 + np.sqrt(2.0))
     print(ratio.max(), t[np.argmax(ratio)])
     assert ratio.max() <= bound * (1.0 + 1e-14) and ratio.max() > bound * (1.0 - 1e-5)
-    np.testing.assert_allclose(up, np.asarray(t * (1 + t) / (1 + t * t)), rtol=1e-12)   # eq (37) at eps -> 0
-    down = np.asarray(_MID(jnp.stack([jnp.zeros_like(t), jnp.ones_like(t), 1.0 - t], axis=1)))
-    np.testing.assert_array_equal(down, 0.0)                       # a maximum in the middle cell
+    np.testing.assert_allclose(
+        up, np.asarray(t * (1 + t) / (1 + t * t)), rtol=1e-12
+    )  # eq (37) at eps -> 0
+    down = np.asarray(
+        _MID(jnp.stack([jnp.zeros_like(t), jnp.ones_like(t), 1.0 - t], axis=1))
+    )
+    np.testing.assert_array_equal(down, 0.0)  # a maximum in the middle cell
     flat = np.asarray(_MID(jnp.array([[0.61, 0.61, 0.62], [0.62, 0.61, 0.61]])))
     np.testing.assert_array_equal(flat, 0.0)
 
@@ -72,8 +80,11 @@ def test_round_off_differences_read_as_flat():
     slope's derivative was the ratio of two round-off differences (AD -0.237 against FD 0 at a split child of MESA
     model 192, 2026-10-23). A side change of 1.1e-15 of the field beside a step of 1e-3 sits at z = 1.1e-3 of the gate
     (psi 1.3e-8): the slope is below 1e-20 of the field and its derivative below 1e-6."""
+
     def mid(d):
-        return lr.albada_gated_slopes(jnp.stack([1.0, 1.0 + d, 1.0 + d + 1e-3]), jnp.ones(3))[1]
+        return lr.albada_gated_slopes(
+            jnp.stack([1.0, 1.0 + d, 1.0 + d + 1e-3]), jnp.ones(3)
+        )[1]
 
     s, g = jax.jit(jax.value_and_grad(mid))(jnp.float64(1e-15))
     print(float(s), float(g))

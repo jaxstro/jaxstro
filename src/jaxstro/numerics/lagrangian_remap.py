@@ -524,7 +524,11 @@ def albada_gated_slopes(
     a, b, scale, w = _cell_changes(q, jnp.asarray(dm), relative)
     r = 2.0 * a * b / (a * a + b * b + GATE_FLOOR * GATE_FLOOR)
     z = r * 0.5 * (jnp.abs(a) + jnp.abs(b)) / GATE_FLOOR
-    psi = jnp.where(r > 0.0, jnp.where(z < 1.0, z * z * z * (10.0 - 15.0 * z + 6.0 * z * z), 1.0), 0.0)
+    psi = jnp.where(
+        r > 0.0,
+        jnp.where(z < 1.0, z * z * z * (10.0 - 15.0 * z + 6.0 * z * z), 1.0),
+        0.0,
+    )
     return _slopes_in_mass(q, scale * 0.5 * (a + b) * r * psi / w, sum_to_zero)
 
 
@@ -594,7 +598,9 @@ def _slopes_in_mass(q, interior, sum_to_zero: bool):
     return zero_sum_slopes(s) if sum_to_zero else s
 
 
-def face_values(plan: RemapPlan, face: Float[Array, " n_plus_1"]) -> Float[Array, " capacity_plus_1"]:
+def face_values(
+    plan: RemapPlan, face: Float[Array, " n_plus_1"]
+) -> Float[Array, " capacity_plus_1"]:
     """A face-centred field on the new faces, linear in mass between the parent's faces.
 
     ``face`` holds all ``n + 1`` old faces, centre-out. A new face on an old face takes that
@@ -733,7 +739,7 @@ def _overlap(cell, frac, n_old: int, max_span: int):
 def _content(total, slope, dm, a, b):
     """Content of old cells' mass fractions [a, b] under a linear specific value in mass:
     Q (b - a) + s dm^2 ((b^2 - a^2) - (b - a)) / 2. A whole cell (a = 0, b = 1) gives Q exactly."""
-    tail = (None,) * (total.ndim - a.ndim)          # trailing axes of the field (components)
+    tail = (None,) * (total.ndim - a.ndim)  # trailing axes of the field (components)
     w = (b - a)[(...,) + tail]
     out = total * w
     if slope is not None:
@@ -752,8 +758,17 @@ def cut_face_values(cell, frac, face):
     return jnp.where(frac == 0.0, lo, lo + frac * (hi - lo))
 
 
-def apply_cuts(cell, frac, n_new, xi_face, dm, extensive, slopes=None, volume_slope=None,
-               max_span: int = 4):
+def apply_cuts(
+    cell,
+    frac,
+    n_new,
+    xi_face,
+    dm,
+    extensive,
+    slopes=None,
+    volume_slope=None,
+    max_span: int = 4,
+):
     """Move a Lagrangian mesh onto new faces at arbitrary positions (module section above).
 
     Args:
@@ -776,7 +791,9 @@ def apply_cuts(cell, frac, n_new, xi_face, dm, extensive, slopes=None, volume_sl
 
     def move(slope, total):
         expand = (slice(None), slice(None)) + (None,) * (total.ndim - 1)
-        parts = _content(total[idx], None if slope is None else slope[idx], dm[idx], a, b)
+        parts = _content(
+            total[idx], None if slope is None else slope[idx], dm[idx], a, b
+        )
         summed = jnp.sum(jnp.where(used[expand], parts, 0.0), axis=1)
         return jnp.where(live[(slice(None),) + (None,) * (total.ndim - 1)], summed, 0.0)
 
@@ -789,10 +806,16 @@ def apply_cuts(cell, frac, n_new, xi_face, dm, extensive, slopes=None, volume_sl
     # Faces: exact on old faces; inside a cell, the old face plus the cut part's volume.
     c = jnp.minimum(cell, n_old - 1)
     v_total = xi_face[c + 1] - xi_face[c]
-    inside = _content(v_total, None if volume_slope is None else volume_slope[c], dm[c],
-                      jnp.zeros_like(frac), frac)
-    xi_new = jnp.where(frac == 0.0, xi_face[jnp.minimum(cell, n_old)], xi_face[c] + inside)
+    inside = _content(
+        v_total,
+        None if volume_slope is None else volume_slope[c],
+        dm[c],
+        jnp.zeros_like(frac),
+        frac,
+    )
+    xi_new = jnp.where(
+        frac == 0.0, xi_face[jnp.minimum(cell, n_old)], xi_face[c] + inside
+    )
     k = jnp.arange(cap + 1)
     xi_new = jnp.where(k <= n_new, xi_new, xi_new[n_new])
     return xi_new, dm_new, new_fields, fits
-

@@ -1002,13 +1002,29 @@ def _ppf_rtsafe(
         xh_new = jnp.where(f_new < 0.0, xh, x_new)
         conv_new = step_converged | (jnp.abs(f_new) <= ftol * jnp.abs(target))
         return (
-            x_new, f_new, df_new, xl_new, xh_new, dx_new, dx, it + 1,
-            conv_new | ~jnp.isfinite(f_new), conv_new & jnp.isfinite(f_new),
+            x_new,
+            f_new,
+            df_new,
+            xl_new,
+            xh_new,
+            dx_new,
+            dx,
+            it + 1,
+            conv_new | ~jnp.isfinite(f_new),
+            conv_new & jnp.isfinite(f_new),
         )
 
     init = (
-        root0, f_init, df_init, xl, xh, width, width,
-        jnp.asarray(0, jnp.int32), done0, conv0,
+        root0,
+        f_init,
+        df_init,
+        xl,
+        xh,
+        width,
+        width,
+        jnp.asarray(0, jnp.int32),
+        done0,
+        conv0,
     )
     x, _, _, _, _, _, _, it, _, conv = lax.while_loop(cond, body, init)
     return PPFSolveResult(x, conv, it)
@@ -1093,6 +1109,7 @@ def certified_ppf(
     )
 
     if pdf is None:
+
         def pdf_fn(x, p):
             return jax.grad(cdf, argnums=0)(x, p)
     else:
@@ -1103,23 +1120,30 @@ def certified_ppf(
             res = _ppf_rtsafe(
                 lambda x: cdf(x, p) - ui,
                 lambda x: pdf_fn(x, p),
-                x0i, loi, hii, atol=atol, rtol=rtol_v, max_iter=max_iter,
-                ftol=ftol, target=ui,
+                x0i,
+                loi,
+                hii,
+                atol=atol,
+                rtol=rtol_v,
+                max_iter=max_iter,
+                ftol=ftol,
+                target=ui,
                 g_ends=(-ui, 1.0 - ui) if exact_support else None,
             )
             dens = pdf_fn(res.root, p)
             ok = res.converged & jnp.isfinite(dens) & (dens > 0.0)
             return jnp.where(ok, res.root, jnp.nan)
 
-        flat = jax.vmap(one)(
-            u_.ravel(), lo_.ravel(), hi_.ravel(), x0_.ravel()
-        )
+        flat = jax.vmap(one)(u_.ravel(), lo_.ravel(), hi_.ravel(), x0_.ravel())
         return flat.reshape(u_.shape)
 
     @jax.custom_jvp
     def ppf(u_, p, lo_, hi_, x0_):
         return solve_all(
-            u_, p, lax.stop_gradient(lo_), lax.stop_gradient(hi_),
+            u_,
+            p,
+            lax.stop_gradient(lo_),
+            lax.stop_gradient(hi_),
             lax.stop_gradient(x0_),
         )
 

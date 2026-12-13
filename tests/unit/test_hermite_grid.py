@@ -20,7 +20,18 @@ Z = jnp.array([0.0, 1.0, 1.3, 2.5])
 
 
 def _quad(x, y, z):
-    return 1.0 + 2.0 * x - y + 0.5 * z + x * y - 0.3 * y * z + 0.2 * x * z + x * x * y - 0.4 * y * y * z + 0.1 * z * z
+    return (
+        1.0
+        + 2.0 * x
+        - y
+        + 0.5 * z
+        + x * y
+        - 0.3 * y * z
+        + 0.2 * x * z
+        + x * x * y
+        - 0.4 * y * y * z
+        + 0.1 * z * z
+    )
 
 
 def _grid3():
@@ -84,9 +95,13 @@ def test_outside_is_nan_and_gradient_inside_is_finite():
     """Silent extrapolation or a NaN gradient inside the box would corrupt a fit."""
     vals = _grid3()
     nodes = hermite_grid_nodes((X, Y, Z), vals)
-    out = hermite_grid_eval((X, Y, Z), nodes, jnp.array([[3.2, 0.0, 1.0], [1.0, 0.0, 1.0]]))
+    out = hermite_grid_eval(
+        (X, Y, Z), nodes, jnp.array([[3.2, 0.0, 1.0], [1.0, 0.0, 1.0]])
+    )
     assert bool(jnp.isnan(out[0])) and bool(jnp.isfinite(out[1]))
-    g = jax.grad(lambda p: hermite_grid_eval((X, Y, Z), nodes, p))(jnp.array([1.0, 0.1, 1.1]))
+    g = jax.grad(lambda p: hermite_grid_eval((X, Y, Z), nodes, p))(
+        jnp.array([1.0, 0.1, 1.1])
+    )
     assert bool(jnp.all(jnp.isfinite(g)))
 
 

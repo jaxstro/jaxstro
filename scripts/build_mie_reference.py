@@ -27,9 +27,8 @@ Convention: m = n + i k with k >= 0 here; miepython uses n - i k.
 from __future__ import annotations
 
 import json
-from pathlib import Path
-
 import sys
+from pathlib import Path
 
 import mpmath as mp
 import numpy as np
@@ -67,7 +66,12 @@ def mie_mpmath(m: complex, x: float, extra: int = 10) -> tuple[float, float, flo
         ext += (2 * n + 1) * mp.re(a + b)
         sca += (2 * n + 1) * (abs(a) ** 2 + abs(b) ** 2)
         if a_prev is not None:
-            asy += (n - 1) * (n + 1) / mp.mpf(n) * mp.re(a_prev * mp.conj(a) + b_prev * mp.conj(b))
+            asy += (
+                (n - 1)
+                * (n + 1)
+                / mp.mpf(n)
+                * mp.re(a_prev * mp.conj(a) + b_prev * mp.conj(b))
+            )
         asy += (2 * n + 1) / mp.mpf(n * (n + 1)) * mp.re(a * mp.conj(b))
         a_prev, b_prev = a, b
     q_ext, q_sca = 2 / x**2 * ext, 2 / x**2 * sca
@@ -75,26 +79,49 @@ def mie_mpmath(m: complex, x: float, extra: int = 10) -> tuple[float, float, flo
 
 
 def _miepython_series(m: complex, x: float) -> tuple[float, float, float]:
+    import miepython
+
     a, b = miepython.coefficients(np.conj(m), x)
     n = np.arange(1, len(a) + 1)
     q_ext = 2 / x**2 * np.sum((2 * n + 1) * np.real(a + b))
     q_sca = 2 / x**2 * np.sum((2 * n + 1) * (abs(a) ** 2 + abs(b) ** 2))
-    asy = np.sum(n[:-1] * (n[:-1] + 2) / (n[:-1] + 1) * np.real(a[:-1] * np.conj(a[1:]) + b[:-1] * np.conj(b[1:])))
+    asy = np.sum(
+        n[:-1]
+        * (n[:-1] + 2)
+        / (n[:-1] + 1)
+        * np.real(a[:-1] * np.conj(a[1:]) + b[:-1] * np.conj(b[1:]))
+    )
     asy += np.sum((2 * n + 1) / (n * (n + 1)) * np.real(a * np.conj(b)))
     return float(q_ext), float(q_sca), float(4 / (x**2 * q_sca) * asy)
 
 
 def zeros() -> None:
     mp.mp.dps = 50
-    xs = [mp.pi, 2 * mp.pi, 10 * mp.pi,
-          mp.findroot(lambda z: _psi(1, z), 4.49), mp.findroot(lambda z: _psi(5, z), 9.36)]
+    xs = [
+        mp.pi,
+        2 * mp.pi,
+        10 * mp.pi,
+        mp.findroot(lambda z: _psi(1, z), 4.49),
+        mp.findroot(lambda z: _psi(5, z), 9.36),
+    ]
     ms = [(1.666, 0.03114), (1.5, 0.01), (1.7, 0.3)]
     # Evaluated at the float x that jaxstro sees (within ~1e-16 of the zero).
-    rows = [[mr, mi, float(x), *mie_mpmath(complex(mr, mi), float(x))] for mr, mi in ms for x in xs]
-    (OUT / "mie_mpmath_zeros.json").write_text(json.dumps({
-        "source": "scripts/build_mie_reference.py --zeros (Bohren & Huffman eq. 4.53, mpmath, 50 digits)",
-        "mpmath": mp.__version__, "columns": ["n", "k", "x", "q_ext", "q_sca", "g"], "rows": rows,
-    }, indent=1))
+    rows = [
+        [mr, mi, float(x), *mie_mpmath(complex(mr, mi), float(x))]
+        for mr, mi in ms
+        for x in xs
+    ]
+    (OUT / "mie_mpmath_zeros.json").write_text(
+        json.dumps(
+            {
+                "source": "scripts/build_mie_reference.py --zeros (Bohren & Huffman eq. 4.53, mpmath, 50 digits)",
+                "mpmath": mp.__version__,
+                "columns": ["n", "k", "x", "q_ext", "q_sca", "g"],
+                "rows": rows,
+            },
+            indent=1,
+        )
+    )
     print(f"wrote {OUT / 'mie_mpmath_zeros.json'}: {len(rows)} cases")
 
 
@@ -104,20 +131,41 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     sample_x = [1e-3, 0.1, 1.0, 10.0, 100.0, 188.96523396912076]
     cases = [(mr, mi, x) for mr, mi in M_SET for x in sample_x]
-    cases += [(1.33, 1e-8, 1000.0), (1.5, 0.01, 1000.0), (1.33, 1e-8, 1552.225357427048)]
+    cases += [
+        (1.33, 1e-8, 1000.0),
+        (1.5, 0.01, 1000.0),
+        (1.33, 1e-8, 1552.225357427048),
+    ]
     rows = [[mr, mi, x, *mie_mpmath(complex(mr, mi), x)] for mr, mi, x in cases]
-    (OUT / "mie_mpmath_50digits.json").write_text(json.dumps({
-        "source": "scripts/build_mie_reference.py (Bohren & Huffman eq. 4.53, mpmath, 50 digits)",
-        "mpmath": mp.__version__, "columns": ["n", "k", "x", "q_ext", "q_sca", "g"], "rows": rows,
-    }, indent=1))
+    (OUT / "mie_mpmath_50digits.json").write_text(
+        json.dumps(
+            {
+                "source": "scripts/build_mie_reference.py (Bohren & Huffman eq. 4.53, mpmath, 50 digits)",
+                "mpmath": mp.__version__,
+                "columns": ["n", "k", "x", "q_ext", "q_sca", "g"],
+                "rows": rows,
+            },
+            indent=1,
+        )
+    )
     ms = np.array([complex(mr, mi) for mr, mi in M_SET])
-    m_grid, x_grid = (v.ravel() for v in np.meshgrid(ms, np.geomspace(1e-3, 1e4, 200), indexing="ij"))
+    m_grid, x_grid = (
+        v.ravel() for v in np.meshgrid(ms, np.geomspace(1e-3, 1e4, 200), indexing="ij")
+    )
     q_ext, q_sca, _, g = miepython.efficiencies_mx(np.conj(m_grid), x_grid)
     small = np.abs(m_grid) * x_grid < 0.1
     for i in np.flatnonzero(small):
         q_ext[i], q_sca[i], g[i] = _miepython_series(m_grid[i], x_grid[i])
-    np.savez(OUT / "mie_miepython_sweep.npz", m=m_grid, x=x_grid, q_ext=q_ext, q_sca=q_sca, g=g,
-             series_below_0p1=small, miepython=miepython.__version__)
+    np.savez(
+        OUT / "mie_miepython_sweep.npz",
+        m=m_grid,
+        x=x_grid,
+        q_ext=q_ext,
+        q_sca=q_sca,
+        g=g,
+        series_below_0p1=small,
+        miepython=miepython.__version__,
+    )
     print(f"wrote {OUT}: {len(rows)} mpmath cases, {x_grid.size} miepython cases")
 
 

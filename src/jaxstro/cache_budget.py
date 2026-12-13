@@ -50,7 +50,9 @@ def prune_cache(cache_dir: str, max_bytes: int | None = None) -> int:
                     entries.append((stat.st_atime, stat.st_size, entry.path))
                 elif entry.name.endswith("-atime"):
                     os.unlink(entry.path)
-            except FileNotFoundError:   # removed by another process's prune since the listing
+            except (
+                FileNotFoundError
+            ):  # removed by another process's prune since the listing
                 continue
     total = sum(size for _, size, _ in entries)
     if max_bytes <= 0 or total <= max_bytes:
@@ -62,7 +64,9 @@ def prune_cache(cache_dir: str, max_bytes: int | None = None) -> int:
         try:
             os.unlink(path)
             removed += 1
-        except FileNotFoundError:   # another process's prune removed it: its bytes are gone all the same
+        except (
+            FileNotFoundError
+        ):  # another process's prune removed it: its bytes are gone all the same
             pass
         total -= size
     return removed
