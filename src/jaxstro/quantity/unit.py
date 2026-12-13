@@ -58,6 +58,52 @@ def _scaled_angle_metadata(left: "Unit", right: "Unit", *, multiply: bool):
     return {}
 
 
+Factor = tuple[str, float, Fraction]
+
+
+def _factors(unit: "Unit") -> tuple[Factor, ...]:
+    """The named units ``unit`` is a product of, as ``(symbol, scale, power)``.
+
+    A unit constructed directly is its own single factor; a factor of scale 1 does
+    not change any product and is left out.
+    """
+    if unit.factors:
+        return unit.factors
+    if unit.scale_to_cgs == 1.0:
+        return ()
+    return ((unit.symbol, unit.scale_to_cgs, Fraction(1)),)
+
+
+def _product(*terms: tuple[tuple[Factor, ...], Fraction]) -> tuple[Factor, ...]:
+    """Canonical factor list of a product of factor lists raised to powers."""
+    powers: dict[tuple[str, float], Fraction] = {}
+    for factors, power in terms:
+        for symbol, scale, exponent in factors:
+            key = (symbol, scale)
+            powers[key] = powers.get(key, Fraction(0)) + exponent * power
+    return tuple(
+        sorted((symbol, scale, p) for (symbol, scale), p in powers.items() if p != 0)
+    )
+
+
+def _scale(factors: tuple[Factor, ...]) -> float:
+    """The scale of a factor list, rounded once from the exact product.
+
+    Integer powers are multiplied as exact rationals and rounded to float once, so
+    the scale (and with it unit equality) does not depend on the order or grouping
+    in which units were multiplied. Fractional powers have no exact rational value;
+    they are applied after, in the canonical factor order.
+    """
+    exact = Fraction(1)
+    inexact = []
+    for _, scale, power in factors:
+        if power.denominator == 1:
+            exact *= Fraction(scale) ** power.numerator
+        else:
+            inexact.append(scale ** float(power))
+    return math.prod([float(exact), *inexact])
+
+
 @dataclass(frozen=True, eq=False)
 class Unit:
     """Concrete unit with a scale to CGS and exact dimensions."""
@@ -67,6 +113,7 @@ class Unit:
     dimensions: d.Dimension
     name: str | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    factors: tuple[Factor, ...] = field(default=(), repr=False)
 
     __array_priority__ = 1000
 
@@ -102,12 +149,16 @@ class Unit:
             from .quantity import Quantity
 
             return Quantity(other, self)
+        factors = _product(
+            (_factors(self), Fraction(1)), (_factors(other), Fraction(1))
+        )
         return _canonicalize(
             Unit(
                 _combine_symbols(str(self), str(other), "*"),
-                self.scale_to_cgs * other.scale_to_cgs,
+                _scale(factors),
                 self.dimensions * other.dimensions,
                 metadata=_scaled_angle_metadata(self, other, multiply=True),
+                factors=factors,
             )
         )
 
@@ -119,12 +170,16 @@ class Unit:
     def __truediv__(self, other: "Unit") -> "Unit":
         if not isinstance(other, Unit):
             return NotImplemented
+        factors = _product(
+            (_factors(self), Fraction(1)), (_factors(other), Fraction(-1))
+        )
         return _canonicalize(
             Unit(
                 _combine_symbols(str(self), str(other), "/"),
-                self.scale_to_cgs / other.scale_to_cgs,
+                _scale(factors),
                 self.dimensions / other.dimensions,
                 metadata=_scaled_angle_metadata(self, other, multiply=False),
+                factors=factors,
             )
         )
 
@@ -137,11 +192,13 @@ class Unit:
         exponent = _coerce_power(power)
         if exponent == 1 and self.metadata.get("semantic") == "angle":
             return self
+        factors = _product((_factors(self), exponent))
         return _canonicalize(
             Unit(
                 _format_power(str(self), exponent),
-                self.scale_to_cgs ** float(exponent),
+                _scale(factors),
                 self.dimensions**exponent,
+                factors=factors,
             )
         )
 

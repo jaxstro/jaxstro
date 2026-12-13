@@ -109,3 +109,30 @@ def test_strict_symbols_and_repr_are_stable():
 def test_float_powers_are_rejected_until_rationalized():
     with pytest.raises(DimensionError, match="exact rational"):
         q.cm**0.5
+
+
+def test_unit_products_do_not_depend_on_order_or_grouping():
+    """The scale is the exact product of the factors, rounded once: every order and
+    grouping gives the same unit (before 2026-12-13 Msun*(pc*Myr) differed from
+    (Msun*pc)*Myr in the last bit, so the two compared unequal)."""
+    from fractions import Fraction
+
+    from jaxstro.quantity import Msun, Myr, dimensionless, pc
+
+    reference = Msun * pc * Myr
+    exact = (
+        Fraction(Msun.scale_to_cgs)
+        * Fraction(pc.scale_to_cgs)
+        * Fraction(Myr.scale_to_cgs)
+    )
+    assert reference.scale_to_cgs == float(exact)
+    for other in (
+        Msun * (pc * Myr),
+        (Msun * Myr) * pc,
+        Myr * pc * Msun,
+        Msun * pc * Myr * dimensionless,
+        Msun**2 * pc * Myr / Msun,
+        (pc * Myr) ** 2 * Msun / (pc * Myr),
+    ):
+        assert other == reference
+        assert hash(other) == hash(reference)
