@@ -6,6 +6,7 @@ from pathlib import Path
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from jaxstro import quad
 from jaxstro.quad._qmc_interval import spent_alpha
@@ -107,7 +108,15 @@ def test_every_empirical_coverage_lies_in_exact_binomial_band():
             )
         assert record["seed_count"] == 128
         assert record["estimate_sha256"] == _canonical_sha256(record["estimates"])
-        assert record["reproducibility_subset"]["estimates"] == record["estimates"][:16]
+        # The subset is its own 16-seed run. Since jax 0.10.2 the vmap batch size can
+        # change the summation order, so it agrees with the first 16 seeds of the full
+        # run to the a-priori bound of an n-term sum (Higham gamma_n), n = evaluations.
+        eps = np.finfo(np.float64).eps
+        subset = record["reproducibility_subset"]["estimates"]
+        for left, right, n in zip(
+            subset, record["estimates"][:16], record["work"][:16], strict=True
+        ):
+            assert abs(left - right) <= n * eps / (1 - n * eps) * abs(right)
 
 
 def test_sequential_overcoverage_is_exposed_as_an_efficiency_limitation():

@@ -220,6 +220,10 @@ def _run_case(record, *, seed_count: int):
 
 def _artifact_record(record):
     result = _run_case(record, seed_count=CAMPAIGN["seed_count"])
+    # The subset is recorded from its own run, the computation the freshness check
+    # replays: since jax 0.10.2 the vmap batch size can change the last bit of an
+    # estimate, so the first seeds of the full batch are not a bit-exact replay.
+    subset = _run_case(record, seed_count=SUBSET_SEED_COUNT)
     estimates = result["estimates"]
     errors = np.asarray(estimates) - result["truth"]
     covered_count = sum(result["covered"])
@@ -246,8 +250,8 @@ def _artifact_record(record):
         "work": result["work"],
         "reproducibility_subset": {
             "seed_count": SUBSET_SEED_COUNT,
-            "estimates": estimates[:SUBSET_SEED_COUNT],
-            "half_widths": result["half_widths"][:SUBSET_SEED_COUNT],
+            "estimates": subset["estimates"],
+            "half_widths": subset["half_widths"],
         },
     }
 
