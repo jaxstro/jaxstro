@@ -61,7 +61,7 @@
       "target": "docs/validation/quad-multidim-performance-baseline.json"
     },
     {
-      "content_digest": "sha256:08ac02eec04a778423e76e059f0f4f0dbe4c8e3c3cb2ce9d4a1736b3972165a6",
+      "content_digest": "sha256:616441e3317c58ca108d809dca9a0fbe706208290afc2288eed44845a8019553",
       "evidence_class": "computational",
       "id": "quad.multidim.replay-and-astro",
       "limitations": [
@@ -73,7 +73,7 @@
       "target": "docs/validation/quad-multidim-replay.json"
     },
     {
-      "content_digest": "sha256:87916ef2d939dd5d6826ad722b3e8619023fbd09407a3da6c389464c30369d5e",
+      "content_digest": "sha256:1a5861ac311804c2ed6bee6c912a0818670aef89b67dd016f8a8ad100fe1ecbe",
       "evidence_class": "computational",
       "id": "quad.multidim.truth",
       "limitations": [
@@ -116,7 +116,7 @@
       "target": "docs/validation/quad-replay-derivatives.json"
     },
     {
-      "content_digest": "sha256:b37f436a3357d6be2a78be3309def5627ed044e1a30e43ebac3d1d6b095b7395",
+      "content_digest": "sha256:5a8951b9682a0b0feddc9a93f875e2e92005da6a5f331d28b27b47298245c894",
       "evidence_class": "computational",
       "id": "quad.rqmc-calibration",
       "limitations": [
