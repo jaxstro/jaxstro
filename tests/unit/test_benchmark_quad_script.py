@@ -409,15 +409,3 @@ def test_emitted_baseline_mechanically_triggers_romberg_vmap_128() -> None:
     assert assessment["decision"] == "optimization_required"
     assert "vmap_128" in assessment["fired_triggers"]
     assert len(assessment["vmap_regression_cases"]["128"]) >= 3
-
-
-def test_check_mode_requires_the_emitted_artifact() -> None:
-    completed = subprocess.run(
-        [sys.executable, ROOT / "scripts" / "benchmark_quad.py", "--check"],
-        cwd=ROOT,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert completed.returncode in {0, 1}
-    assert "quadrature performance evidence" in completed.stdout

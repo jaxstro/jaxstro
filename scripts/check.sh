@@ -7,7 +7,7 @@
 # Run from repo root. Any failure aborts (set -e).
 set -euo pipefail
 RUN="env -u VIRTUAL_ENV uv run --no-sync"
-STAGES=(static docs tests-unit tests-integration tests-validation extras ml distribution)
+STAGES=(static docs tests-unit tests-unit-quad tests-integration tests-validation extras ml distribution)
 
 sync_dev() {
   env -u VIRTUAL_ENV uv sync --locked --extra dev --group benchmark --group reference
@@ -33,8 +33,13 @@ stage_docs() {
 
 stage_tests() {
   sync_dev
-  $RUN pytest -m "not slow and not docs_build and not external_comparator" -q "tests/$1"
+  $RUN pytest -m "not slow and not docs_build and not external_comparator" -q --durations=15 "$@"
 }
+
+# The unit tier in two balanced halves (measured 2026-12-15, one core: about 8.5 min
+# of quadrature tests, 5.5 min of the rest): the quadrature package and its
+# benchmark/memory scripts, then everything else.
+QUAD_UNIT=(tests/unit/quad tests/unit/test_*quad*.py)
 
 # Test files that import a [data] or [viz] package skip in the tier stages,
 # which install neither extra. Run them here with both extras installed.
@@ -100,9 +105,14 @@ run_stage() {
   case "$1" in
     static) stage_static ;;
     docs) stage_docs ;;
-    tests-unit) stage_tests unit ;;
-    tests-integration) stage_tests integration ;;
-    tests-validation) stage_tests validation ;;
+    tests-unit)
+      local ignores=() path
+      for path in "${QUAD_UNIT[@]}"; do ignores+=("--ignore=$path"); done
+      stage_tests tests/unit "${ignores[@]}"
+      ;;
+    tests-unit-quad) stage_tests "${QUAD_UNIT[@]}" ;;
+    tests-integration) stage_tests tests/integration ;;
+    tests-validation) stage_tests tests/validation ;;
     extras) stage_extras ;;
     ml) stage_ml ;;
     distribution) stage_distribution ;;
