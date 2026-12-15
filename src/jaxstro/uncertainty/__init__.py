@@ -1,7 +1,13 @@
 """Propagation of Gaussian input uncertainty through differentiable models."""
 
 from ._types import GaussianInput, PropagationResult, PropagationStatus
-from .propagate import Linearized, ScrambledSobolNormal, TensorGaussHermite, propagate
+from .propagate import (
+    Linearized,
+    ScrambledSobolNormal,
+    SparseGaussHermite,
+    TensorGaussHermite,
+    propagate,
+)
 
 __all__ = [
     "GaussianInput",
@@ -9,6 +15,7 @@ __all__ = [
     "PropagationResult",
     "PropagationStatus",
     "ScrambledSobolNormal",
+    "SparseGaussHermite",
     "TensorGaussHermite",
     "propagate",
 ]

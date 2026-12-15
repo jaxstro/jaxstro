@@ -11,6 +11,7 @@ from jaxstro.uncertainty import (
     Linearized,
     PropagationStatus,
     ScrambledSobolNormal,
+    SparseGaussHermite,
     TensorGaussHermite,
     propagate,
 )
@@ -21,7 +22,7 @@ MU = jnp.array([0.3, -0.7])
 SIGMA = jnp.array([[0.5, 0.1], [0.1, 0.2]])
 INP = GaussianInput(MU, SIGMA)
 A = jnp.array([[1.0, 0.4], [0.4, -0.6]])
-METHODS = [Linearized(), TensorGaussHermite()]
+METHODS = [Linearized(), TensorGaussHermite(), SparseGaussHermite()]
 
 
 def test_linear_model_is_exact_for_every_method():
@@ -206,4 +207,61 @@ def test_sobol_reports_nonconvergence_for_a_moment_that_does_not_exist():
         max_evaluations=2**16,
         key=jax.random.PRNGKey(1),
     )
+    assert int(r.status) != PropagationStatus.CONVERGED
+
+
+def test_smolyak_levels_integrate_polynomials_of_rising_total_degree():
+    """Measured exact total degree of the q = d + k rules: 1, 3, 7, 11 for k = 0-3."""
+    from math import prod
+
+    from scipy.special import factorial2
+
+    from jaxstro.uncertainty.propagate import _smolyak_rule
+
+    def moment(a):
+        return 0.0 if a % 2 else (1.0 if a == 0 else float(factorial2(a - 1)))
+
+    for k, degree in enumerate((1, 3, 7, 11)):
+        x, w = (np.asarray(v) for v in _smolyak_rule(3, k))
+        np.testing.assert_allclose(w.sum(), 1.0, rtol=1e-14)
+        powers = [
+            (a, b, degree - a - b)
+            for a in range(degree + 1)
+            for b in range(degree + 1 - a)
+        ]
+        for pw in powers:
+            got = np.sum(w * np.prod(x ** np.array(pw), axis=1))
+            want = prod(moment(p) for p in pw)
+            assert abs(got - want) <= 1e-11 * max(1.0, want), (k, pw)
+
+
+def test_sparse_rule_on_a_six_dimensional_lognormal():
+    """Measured at the top level (4417 points): true relative errors 1.5e-14 (mean)
+    and 4e-10 (variance); the reported level-difference errors, 7e-11 and 6e-7, are
+    conservative. A 1e-12 request is honestly NOT_CONVERGED."""
+    a, inp, mean, var = _lognormal_6d()
+
+    def run(mu, eps):
+        return propagate(
+            lambda x: jnp.exp(a @ x),
+            GaussianInput(mu, inp.cov),
+            method=SparseGaussHermite(),
+            epsrel=eps,
+            max_evaluations=20_000,
+        )
+
+    r = run(inp.mean, 1e-6)
+    assert int(r.status) == PropagationStatus.CONVERGED
+    assert abs(float(r.mean[0] - mean)) <= float(r.mean_error[0])
+    assert abs(float(r.cov[0, 0] - var)) <= float(r.cov_error[0, 0])
+    np.testing.assert_allclose(r.mean[0], mean, rtol=1e-12)
+    np.testing.assert_allclose(r.cov[0, 0], var, rtol=1e-8)
+    assert int(run(inp.mean, 1e-12).status) == PropagationStatus.NOT_CONVERGED
+    g = jax.grad(lambda mu: run(mu, 1e-6).mean[0])(inp.mean)
+    np.testing.assert_allclose(g, mean * a, rtol=1e-10)
+
+
+def test_sparse_rule_reports_nonconvergence_for_inverse():
+    inp = GaussianInput(jnp.array([1.0]), jnp.array([[1.0]]))
+    r = propagate(lambda x: 1.0 / x[0], inp, method=SparseGaussHermite(), epsrel=1e-3)
     assert int(r.status) != PropagationStatus.CONVERGED

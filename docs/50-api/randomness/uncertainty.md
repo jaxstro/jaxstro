@@ -30,6 +30,7 @@ from jaxstro.uncertainty import (
     PropagationResult,
     PropagationStatus,
     ScrambledSobolNormal,
+    SparseGaussHermite,
     TensorGaussHermite,
     propagate,
 )
@@ -42,6 +43,7 @@ propagate(f, GaussianInput(mean, cov), *, method, epsabs=0.0, epsrel=1e-8,
 |---|---|---|---|
 | `Linearized()` | $\bar f \approx f(\mu)$, $C \approx J\Sigma J^{\mathsf T}$ | the neglected second-order terms $\tfrac12\operatorname{tr}(H_i\Sigma)$ and $\tfrac12\operatorname{tr}(H_i\Sigma H_j\Sigma)$ | $f$ nearly linear over $\Sigma$ |
 | `TensorGaussHermite()` | tensor Gauss-Hermite, $n = 3, 5, 9, \dots$ per axis | difference from the next lower rule | smooth $f$, $d \lesssim 4$ |
+| `SparseGaussHermite()` | Smolyak levels $q = d + k$, $k = 0..4$, on nested Genz-Keister rules (1, 3, 9, 19, 35 points; degrees 1, 5, 15, 29, 51) | difference from the next lower level | smooth $f$, $d \lesssim 20$ |
 | `ScrambledSobolNormal(replicates=16, initial_level=6)` | scrambled Sobol, $z = \Phi^{-1}(u)$ | standard error over replicates (one sigma) | any $d$, non-smooth $f$; needs `key` |
 
 ## Shape and dtype expectations
@@ -68,5 +70,9 @@ non-finite value at a node), `INVALID_INPUT` (covariance not symmetric positive 
 Analytic oracles in `tests/unit/uncertainty/test_propagate.py`: linear and quadratic
 models exact, lognormal to $10^{-10}$ with the reported error bounding the truth,
 $\langle\sin x\rangle = \sin\mu\,e^{-\sigma^2/2}$, $1/x$ at $\mu/\sigma = 1$
-not converged, analytic lognormal gradients, and calibrated RQMC pulls in six
-dimensions.
+not converged, analytic lognormal gradients, calibrated RQMC pulls in six
+dimensions, and Smolyak exactness for polynomials of total degree 1, 3, 7, 11. The
+Genz-Keister nodes come from Heiss & Winschel's KPN tables; the publisher copy of
+Genz & Keister (1996) was not accessible, so `scripts/generate_genz_keister_rules.py`
+verifies them by recomputing the weights in 60-digit arithmetic and reproducing the
+published polynomial degrees.

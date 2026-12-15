@@ -80,6 +80,6 @@ Analytic oracles, all in float64:
 
 ## Status (2026-12-15)
 
-Implemented: `Linearized`, `TensorGaussHermite`, `ScrambledSobolNormal`; validation items
+Implemented: `Linearized`, `TensorGaussHermite`, `SparseGaussHermite`, `ScrambledSobolNormal`; validation items
 1-7 pass (`tests/unit/uncertainty/test_propagate.py`). Default budget
-`max_evaluations = 4096`. `SparseGaussHermite` waits on the verified Genz-Keister tables.
+`max_evaluations = 4096`. Genz-Keister nodes verified by their defining property (see the generator script).

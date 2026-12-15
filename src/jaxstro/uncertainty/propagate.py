@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+import math
 from dataclasses import dataclass
 from typing import Callable
 
@@ -23,6 +24,7 @@ import numpy as np
 from jaxstro.quad import LinearMatrixScramble, gauss_hermite_nodes, scramble_integers
 from jaxstro.quad._sobol import sobol_integer_points
 
+from ._genz_keister import GENZ_KEISTER_RULES
 from ._types import (
     GaussianInput,
     PropagationResult,
@@ -55,6 +57,20 @@ class TensorGaussHermite:
     is its difference from the level below. The ladder stops at the first level
     that meets the tolerance, or at the largest level within
     ``max_evaluations``. Suited to :math:`d \lesssim 4`.
+    """
+
+
+@dataclass(frozen=True)
+class SparseGaussHermite:
+    r"""Smolyak sparse grids built on nested Genz-Keister Gauss-Hermite rules.
+
+    The one-dimensional rules have 1, 3, 9, 19 and 35 points and polynomial degrees
+    1, 5, 15, 29 and 51 (Genz & Keister 1996; verified in
+    ``scripts/generate_genz_keister_rules.py``). Smolyak level :math:`q = d + k`,
+    :math:`k = 0, \dots, 4`, combines tensor rules whose levels sum to at most
+    :math:`q`; the error estimate of a level is its difference from the level
+    below. Suited to smooth models with :math:`d` up to about 20. Some 19-point
+    weights are negative, as in the published rule.
     """
 
 
@@ -119,6 +135,99 @@ def _tensor_rule(n: int, d: int):
     grid = np.array(list(itertools.product(x, repeat=d)))
     w = np.prod(np.array(list(itertools.product(wx, repeat=d))), axis=1)
     return jnp.asarray(grid), jnp.asarray(w)
+
+
+def _excess_vectors(d: int, e: int) -> np.ndarray:
+    """All ways to raise d one-dimensional levels above 1 by e units in total."""
+    combos = list(itertools.combinations_with_replacement(range(d), e))
+    if e == 0:
+        return np.zeros((1, d), dtype=int)
+    return np.array([np.bincount(c, minlength=d) for c in combos])
+
+
+@functools.lru_cache(maxsize=None)
+def _smolyak_rule(d: int, k: int):
+    """Smolyak level q = d + k on the nested Genz-Keister rules (k <= 4)."""
+    with jax.ensure_compile_time_eval():
+        rules = [(np.asarray(x), np.asarray(w)) for x, w in GENZ_KEISTER_RULES]
+    q = d + k
+    excesses = np.concatenate(
+        [_excess_vectors(d, e) for e in range(max(0, k - d + 1), k + 1)]
+    )
+    coeffs = np.array(
+        [
+            (-1) ** (k - int(ex.sum())) * math.comb(d - 1, q - d - int(ex.sum()))
+            for ex in excesses
+        ]
+    )
+
+    def tensor(ex, c):
+        axes = [rules[i][0] for i in ex]
+        wts = [rules[i][1] for i in ex]
+        pts = np.array(list(itertools.product(*axes)))
+        return pts, c * np.prod(np.array(list(itertools.product(*wts))), axis=1)
+
+    parts = [tensor(ex, c) for ex, c in zip(excesses, coeffs)]
+    points = np.concatenate([p for p, _ in parts])
+    weights = np.concatenate([w for _, w in parts])
+    unique, inverse = np.unique(points, axis=0, return_inverse=True)
+    merged = np.bincount(inverse.reshape(-1), weights=weights)
+    keep = merged != 0.0
+    return jnp.asarray(unique[keep]), jnp.asarray(merged[keep])
+
+
+def _ladder(g, rules, costs, epsabs, epsrel):
+    """Climb a static sequence of rules until two successive ones agree."""
+
+    def level(i, gg):
+        return jax.lax.switch(i, [lambda r=r: _moments(gg, *r) for r in rules])
+
+    g_sg = lambda z: jax.lax.stop_gradient(g(z))  # noqa: E731
+    last = len(rules) - 1
+
+    def errors(prev, cur):
+        return jnp.abs(cur[0] - prev[0]), jnp.abs(cur[1] - prev[1])
+
+    def done(prev, cur):
+        e_mean, e_cov = errors(prev, cur)
+        return _tolerance_met(cur[0], e_mean, epsabs, epsrel) & _tolerance_met(
+            cur[1], e_cov, epsabs, epsrel
+        )
+
+    def cond(state):
+        i, prev, cur, _ = state
+        return (i < last) & ~done(prev, cur) & cur[2]
+
+    def body(state):
+        i, _, cur, spent = state
+        return i + 1, cur, level(i + 1, g_sg), spent + costs[i + 1]
+
+    init = (1, level(0, g_sg), level(1, g_sg), costs[0] + costs[1])
+    accepted, _, _, spent = jax.lax.while_loop(cond, body, init)
+    accepted = jax.lax.stop_gradient(accepted)
+    prev = level(accepted - 1, g)
+    cur = level(accepted, g)
+    mean_error, cov_error = errors(prev, cur)
+    return (
+        cur[0],
+        cur[1],
+        mean_error,
+        cov_error,
+        cur[2] & prev[2],
+        done(prev, cur),
+        spent,
+    )
+
+
+def _sparse_gauss_hermite(g, d, epsabs, epsrel, max_evaluations):
+    rules = [_smolyak_rule(d, k) for k in range(5)]
+    sizes = [int(r[1].shape[0]) for r in rules]
+    usable = sum(1 for n in sizes if n <= max_evaluations)
+    if usable < 2:
+        raise ValueError(
+            f"max_evaluations must allow two Smolyak levels ({sizes[1]} points for d = {d})"
+        )
+    return _ladder(g, rules[:usable], jnp.asarray(sizes[:usable]), epsabs, epsrel)
 
 
 def _moments(g, grid, w):
@@ -258,7 +367,7 @@ def propagate(
     f: Callable,
     inputs: GaussianInput,
     *,
-    method: Linearized | TensorGaussHermite | ScrambledSobolNormal,
+    method: Linearized | TensorGaussHermite | SparseGaussHermite | ScrambledSobolNormal,
     epsabs: float = 0.0,
     epsrel: float = 1.0e-8,
     max_evaluations: int = 4096,
@@ -269,8 +378,8 @@ def propagate(
     Args:
         f: Model mapping a ``(d,)`` input to a scalar or ``(m,)`` array.
         inputs: The Gaussian input.
-        method: :class:`Linearized`, :class:`TensorGaussHermite` or
-            :class:`ScrambledSobolNormal`.
+        method: :class:`Linearized`, :class:`TensorGaussHermite`,
+            :class:`SparseGaussHermite` or :class:`ScrambledSobolNormal`.
         epsabs, epsrel: Per-entry tolerance ``max(epsabs, epsrel * |value|)``.
         max_evaluations: Static cap on model evaluations (quadrature methods).
         key: JAX key for :class:`ScrambledSobolNormal` (ignored otherwise).
@@ -284,6 +393,8 @@ def propagate(
         out = _linearized(g, d, epsabs, epsrel)
     elif isinstance(method, TensorGaussHermite):
         out = _tensor_gauss_hermite(g, d, epsabs, epsrel, max_evaluations)
+    elif isinstance(method, SparseGaussHermite):
+        out = _sparse_gauss_hermite(g, d, epsabs, epsrel, max_evaluations)
     elif isinstance(method, ScrambledSobolNormal):
         out = _scrambled_sobol(g, d, epsabs, epsrel, max_evaluations, method, key)
     else:

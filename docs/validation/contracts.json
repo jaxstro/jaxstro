@@ -170,6 +170,7 @@
     "jaxstro.uncertainty.PropagationResult",
     "jaxstro.uncertainty.PropagationStatus",
     "jaxstro.uncertainty.ScrambledSobolNormal",
+    "jaxstro.uncertainty.SparseGaussHermite",
     "jaxstro.uncertainty.TensorGaussHermite",
     "jaxstro.units.PhotometricUnits",
     "jaxstro.units.UnitSystem",
@@ -1306,7 +1307,7 @@
       ],
       "maturity": "implemented",
       "non_ownership": "Non-Gaussian input distributions, posterior inference, or sampling-based uncertainty quantification workflows.",
-      "ownership": "Mean and covariance of a model's outputs under Gaussian inputs, with error estimates and a convergence status (linearized, tensor Gauss-Hermite, scrambled-Sobol RQMC)."
+      "ownership": "Mean and covariance of a model's outputs under Gaussian inputs, with error estimates and a convergence status (linearized, tensor and sparse Gauss-Hermite, scrambled-Sobol RQMC)."
     },
     {
       "callables": [],
@@ -1346,7 +1347,7 @@
   ],
   "package_version": "0.1.0",
   "schema_version": "1",
-  "source_revision": "sha256:ba434f96e82eb4fa8d3fad8d7e2b0d59384b44f0c27dba2c2de4ded51222ca41",
+  "source_revision": "sha256:edfaa506d8051f00379e2a104d0a1fb17be7a329e7686d0867edaa9d77012994",
   "unclassified_callables": [
     "jaxstro.atmospheres.acquisition_rows_to_markdown",
     "jaxstro.atmospheres.build_bosz_index",
