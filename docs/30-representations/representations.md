@@ -52,9 +52,9 @@ scientific validation.
 :::{card} Uncertainty propagation
 :link: ./uncertainty/what-uncertainty-represents.md
 
-**Planned Jaxstro capability.** Distinguish probability, uncertain state, noise,
-numerical error, and model discrepancy before comparing linearized, sigma-point,
-and ensemble propagation. No runtime module or schedule is promised.
+**Implemented Jaxstro capability.** Distinguish probability, uncertain state, noise,
+numerical error, and model discrepancy, then propagate Gaussian inputs with
+`jaxstro.uncertainty`: linearized, Gauss-Hermite, or randomized quasi-Monte Carlo.
 :::
 
 :::{card} Fields and discretized domains
@@ -75,7 +75,7 @@ audit needs.
 | Material | Status | Runtime boundary |
 | --- | --- | --- |
 | Units, coordinates, spectra, atmospheres, parameters, and state | Current | Implemented Jaxstro owners with explicit contracts |
-| Uncertainty propagation | Planned | No `jaxstro.uncertainty` runtime module |
+| Uncertainty propagation | Current | `jaxstro.uncertainty` propagates Gaussian inputs |
 | Fields and discretized domains | Deferred | Common runtime awaits evidence from two consumers |
 
 ## How to read this section
@@ -87,8 +87,8 @@ downstream interpretation boundary. Planned and deferred guides instead begin wi
 an exact status and keep their derivation, failure modes, evidence gate, and claim
 boundary visible.
 
-Status labels separate implemented Jaxstro capabilities from planned propagation
-work and deferred field abstractions. Numerical algorithms live under
+Status labels separate implemented Jaxstro capabilities from deferred
+abstractions (sigma-point and ensemble records, and fields). Numerical algorithms live under
 [](../20-methods/methods.md), research workflows remain at their current published
 locations until their dedicated migration, and validation anchors live in
 [](../60-validation/validation.md).

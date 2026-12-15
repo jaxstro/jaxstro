@@ -11,10 +11,11 @@ Use this page when the distribution-generation process is available as explicit
 draws and nonlinear or multimodal output structure matters beyond a local moment
 approximation.
 
-:::{important} Not implemented
+:::{important} Deferred abstraction
 `jaxstro.uncertainty` does not provide keyed ensemble records. For Gaussian inputs it
 provides scrambled-Sobol randomized quasi-Monte Carlo with replicate standard errors;
 see the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
+No implementation schedule is promised.
 :::
 
 ## The scientific question

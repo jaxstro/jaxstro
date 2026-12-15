@@ -11,10 +11,11 @@ Use this page when a nonlinear map makes first-order propagation inadequate but 
 small deterministic set of representative input points is more practical than a
 large ensemble.
 
-:::{important} Not implemented
+:::{important} Deferred abstraction
 `jaxstro.uncertainty` does not provide sigma-point records. For Gaussian inputs it
 provides tensor Gauss-Hermite rules of increasing order instead, which carry an error
 estimate; see the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
+No implementation schedule is promised.
 :::
 
 ## The scientific question

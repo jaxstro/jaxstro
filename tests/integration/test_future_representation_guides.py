@@ -1,4 +1,4 @@
-"""Contracts for planned uncertainty and deferred field representation guides."""
+"""Contracts for the uncertainty and deferred field representation guides."""
 
 from __future__ import annotations
 
@@ -13,12 +13,15 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 REPRESENTATIONS = DOCS / "30-representations"
 
-UNCERTAINTY_GUIDES = (
+IMPLEMENTED_UNCERTAINTY_GUIDES = (
     "uncertainty/what-uncertainty-represents.md",
     "uncertainty/linearized-propagation.md",
+)
+DEFERRED_UNCERTAINTY_GUIDES = (
     "uncertainty/sigma-point-propagation.md",
     "uncertainty/ensemble-propagation.md",
 )
+UNCERTAINTY_GUIDES = (*IMPLEMENTED_UNCERTAINTY_GUIDES, *DEFERRED_UNCERTAINTY_GUIDES)
 FIELD_GUIDES = (
     "fields/fields-and-domains.md",
     "fields/topology-and-discretization.md",
@@ -96,17 +99,37 @@ def test_all_guides_exist_once_in_toc_and_manifest_with_native_routes() -> None:
         assert manifest[source] == f"/{Path(relative).stem}"
 
 
+IMPLEMENTED_SECTIONS = tuple(
+    {
+        "## What Jaxstro may add": "## What Jaxstro provides",
+        "## Evidence required before implementation": "## Evidence",
+    }.get(section, section)
+    for section in COMMON_SECTIONS
+)
+
+
 def test_exact_status_admonitions_and_common_section_order() -> None:
     statuses = {
-        **{relative: "Planned Jaxstro capability" for relative in UNCERTAINTY_GUIDES},
+        **{
+            relative: "Implemented Jaxstro capability"
+            for relative in IMPLEMENTED_UNCERTAINTY_GUIDES
+        },
+        **{
+            relative: "Deferred abstraction" for relative in DEFERRED_UNCERTAINTY_GUIDES
+        },
         **{relative: "Deferred abstraction" for relative in FIELD_GUIDES},
     }
     for relative, status in statuses.items():
         text = _read(relative)
+        sections = (
+            IMPLEMENTED_SECTIONS
+            if relative in IMPLEMENTED_UNCERTAINTY_GUIDES
+            else COMMON_SECTIONS
+        )
         markers = (
             "Use this page when",
             f":::{'{'}important{'}'} {status}",
-            *COMMON_SECTIONS,
+            *sections,
         )
         positions = [text.index(marker) for marker in markers]
         assert positions == sorted(positions), relative
@@ -331,10 +354,17 @@ def test_field_domain_topology_operator_and_deferral_contracts() -> None:
             assert phrase in text, (relative, phrase)
 
 
-def test_guides_deny_runtime_existence_and_any_schedule_promise() -> None:
-    for relative in UNCERTAINTY_GUIDES:
+def test_guides_state_runtime_status_without_schedule_promises() -> None:
+    for relative in IMPLEMENTED_UNCERTAINTY_GUIDES:
         text = _normalized_prose(_read(relative))
-        assert "`jaxstro.uncertainty` does not exist" in text
+        assert "jaxstro.uncertainty" in text
+        assert "`jaxstro.uncertainty` does not exist" not in text
+        assert "../../50-api/randomness/uncertainty.md" in _read(relative) or (
+            "propagate(" in text
+        )
+    for relative in DEFERRED_UNCERTAINTY_GUIDES:
+        text = _normalized_prose(_read(relative))
+        assert "`jaxstro.uncertainty` does not provide" in text
         assert "No implementation schedule is promised" in text
     for relative in FIELD_GUIDES:
         text = _normalized_prose(_read(relative))
@@ -353,7 +383,7 @@ def test_landing_links_status_labeled_families() -> None:
     text = _read("representations.md")
     for phrase in (
         "Uncertainty propagation",
-        "Planned Jaxstro capability",
+        "Implemented Jaxstro capability",
         ":link: ./uncertainty/what-uncertainty-represents.md",
         "Fields and discretized domains",
         "Deferred abstraction",

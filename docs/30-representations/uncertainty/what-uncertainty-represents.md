@@ -11,7 +11,7 @@ Use this page when a result is called "uncertain" and you need to identify which
 source of incomplete knowledge is actually being represented before choosing a
 propagation method.
 
-:::{note} Available in Jaxstro
+:::{important} Implemented Jaxstro capability
 `jaxstro.uncertainty` propagates Gaussian inputs (mean and covariance) through a
 model and returns output moments with error estimates and a convergence status. See
 the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
@@ -109,7 +109,7 @@ They cannot determine whether the input law was scientifically warranted.
 These are representation failures, not problems that automatic differentiation or
 larger sample counts can resolve.
 
-## What Jaxstro may add
+## What Jaxstro provides
 
 JAX owns transformations and random primitives. NumPyro and BlackJAX own
 probabilistic inference and sampling mechanics. Informax owns inference-aware
@@ -118,20 +118,27 @@ unit and shape conventions, deterministic key policy, provenance, and evidence
 contracts. Covariance propagation does not perform inference and does not validate
 a probability model.
 
-Such a surface may define explicit records for moment summaries, keyed ensembles,
-and propagation diagnostics. It must require the caller to state component order,
-shape, units, support, and provenance. It must not construct posteriors, choose
-likelihoods, or decide which uncertainty category a domain workflow should use.
+`jaxstro.uncertainty.propagate(f, GaussianInput(mean, cov), method=...)` pushes a
+multivariate normal input through a differentiable map and returns the output mean
+and covariance with an error estimate for each and a status that reports
+non-convergence instead of a number. Four methods are provided: linearized
+propagation, adaptive tensor and sparse (Smolyak) Gauss-Hermite quadrature, and
+scrambled-Sobol randomized quasi-Monte Carlo. Results are differentiable in the
+input mean and covariance. The surface does not construct posteriors, choose
+likelihoods, or decide which uncertainty category a domain workflow should use;
+the caller states component order, units, and what the covariance represents.
 
-## Evidence required before implementation
+## Evidence
 
-Implementation would require analytic pushforward cases, unit and shape checks,
-positive-semidefinite diagnostics, singular and rank-deficient cases, deterministic
-key replay, and comparisons among linearized, sigma-point, and ensemble results on
-controlled nonlinear maps. Tests must show that category and provenance metadata
-survive JAX transformations and serialization. Independent downstream cases must
-demonstrate that the proposed records carry enough information without importing
-inference policy into Jaxstro.
+The tests in `tests/unit/uncertainty/test_propagate.py` cover affine maps (exact),
+quadratic forms (the linearized error estimate equals the omitted second-order
+terms), a six-dimensional lognormal with closed-form moments (tensor and sparse
+quadrature to $10^{-8}$ relative or better, with the reported error bounding the
+true error), calibrated RQMC standard errors over 32 independent scramblings,
+derivatives of the lognormal moments with respect to mean and covariance,
+agreement under `jit` and `vmap`, and the inverse of a Gaussian variable at
+signal-to-noise 1, whose mean does not exist and which every method reports as not
+converged.
 
 Evidence must also contain adversarial examples where equal covariances correspond
 to different supports or tail probabilities. Passing a self-consistency check is
@@ -139,10 +146,10 @@ not evidence that an input probability model describes nature.
 
 ## Claim boundary
 
-This page supplies vocabulary and moment definitions. It does not establish a
-runtime module, certify a probability model, infer a posterior, combine error
-sources automatically, or turn numerical error into probability. The proposed
-owner is future `jaxstro.uncertainty`, limited to propagation contracts. Scientific
+This page supplies vocabulary and moment definitions. The runtime module
+`jaxstro.uncertainty` propagates Gaussian inputs only. Neither certifies a
+probability model, infers a posterior, combines error sources automatically, or
+turns numerical error into probability. Scientific
 meaning remains with the model, data, and downstream workflow that created the
 input representation.
 
