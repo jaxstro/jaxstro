@@ -11,10 +11,10 @@ Use this page when the distribution-generation process is available as explicit
 draws and nonlinear or multimodal output structure matters beyond a local moment
 approximation.
 
-:::{important} Planned Jaxstro capability
-`jaxstro.uncertainty` does not exist. Keyed ensemble propagation is only a proposed
-domain-agnostic representation contract. No implementation schedule is promised by
-this guide.
+:::{important} Not implemented
+`jaxstro.uncertainty` does not provide keyed ensemble records. For Gaussian inputs it
+provides scrambled-Sobol randomized quasi-Monte Carlo with replicate standard errors;
+see the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
 :::
 
 ## The scientific question
@@ -94,8 +94,7 @@ and rare-event observables may converge much more slowly in practice.
 
 JAX owns transformations and random primitives. NumPyro and BlackJAX own
 probabilistic inference and sampling mechanics. Informax owns inference-aware
-scientific workflows in the Jaxstro ecosystem. A future
-`jaxstro.uncertainty` would own only domain-agnostic propagation representations,
+scientific workflows in the Jaxstro ecosystem. `jaxstro.uncertainty` owns only domain-agnostic propagation representations,
 unit and shape conventions, deterministic key policy, provenance, and evidence
 contracts. Covariance propagation does not perform inference and does not validate
 a probability model.

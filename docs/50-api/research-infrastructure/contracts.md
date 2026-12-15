@@ -65,6 +65,7 @@ from jaxstro.contracts import get_callable_contract
 | `jaxstro.spatial` | validated | mixed | Coordinates use caller-owned consistent length units. | Spatial indexing, candidates, and exact pairs. | Force or encounter semantics. |
 | `jaxstro.spectra` | validated | mixed | Spectral coordinates and density semantics carry explicit unit metadata. | Generic spectral representations and remapping. | Filters, photometry, or instruments. |
 | `jaxstro.testing` | validated | tooling | Every reported metric retains producer-declared units. | Validation and provenance tooling. | Runtime scientific acceptance. |
+| `jaxstro.uncertainty` | implemented | runtime | Inputs and outputs in the model's own units; float64 required for the stated tolerances. | Mean and covariance of a model's outputs under Gaussian inputs, with error estimates and a convergence status (linearized, tensor Gauss-Hermite, scrambled-Sobol RQMC). | Non-Gaussian input distributions, posterior inference, or sampling-based uncertainty quantification workflows. |
 | `jaxstro.units` | validated | static | CGS is canonical; named systems declare mass, length, and time scales. | Canonical ecosystem unit systems. | Hidden domain unit defaults. |
 | `jaxstro.winds` | validated | runtime | Solar surface inputs (L_sun, R_sun, M_sun, K) returning rates in M_sun/yr; internal CGS documented. | Cool-giant, AGB, and hot-star mass-loss laws (Reimers, Schroeder & Cuntz 2005, Cranmer & Saar 2011). | Stellar evolution tracks, atmospheric opacities, or wind efficiency fitting. |
 
@@ -93,7 +94,7 @@ from jaxstro.contracts import get_callable_contract
 
 ## Unclassified callable surfaces
 
-The runtime export audit found **180** public callables without callable-level records:
+The runtime export audit found **181** public callables without callable-level records:
 
 - `jaxstro.atmospheres.acquisition_rows_to_markdown`
 - `jaxstro.atmospheres.build_bosz_index`
@@ -257,6 +258,7 @@ The runtime export audit found **180** public callables without callable-level r
 - `jaxstro.testing.trust_report_to_dict`
 - `jaxstro.testing.trust_report_to_json`
 - `jaxstro.testing.trust_report_to_markdown`
+- `jaxstro.uncertainty.propagate`
 - `jaxstro.units.get_units`
 - `jaxstro.winds.bloecker95_mdot`
 - `jaxstro.winds.cranmer_saar11_wind`
@@ -447,6 +449,12 @@ These immutable record or type constructors inherit their module-level contract:
 - `jaxstro.testing.ProvenanceCard`
 - `jaxstro.testing.ProvenanceCardError`
 - `jaxstro.testing.SourceReference`
+- `jaxstro.uncertainty.GaussianInput`
+- `jaxstro.uncertainty.Linearized`
+- `jaxstro.uncertainty.PropagationResult`
+- `jaxstro.uncertainty.PropagationStatus`
+- `jaxstro.uncertainty.ScrambledSobolNormal`
+- `jaxstro.uncertainty.TensorGaussHermite`
 - `jaxstro.units.PhotometricUnits`
 - `jaxstro.units.UnitSystem`
 - `jaxstro.winds.CranmerSaar11Wind`

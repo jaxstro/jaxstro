@@ -19,8 +19,8 @@ $$\bar f = \mathbb E[f(x)],\qquad C = \mathbb E[(f-\bar f)(f-\bar f)^{\mathsf T}
 each with an error estimate, a status that says whether the requested tolerance was met, and
 derivatives of $\bar f$ and $C$ with respect to $\mu$, $\Sigma$ and any parameters of $f$.
 
-Whitening: with $\Sigma = LL^{\mathsf T}$ (Cholesky; a symmetric eigen-factor when $\Sigma$ is
-singular), $x=\mu+Lz$ and $z\sim\mathcal N(0,I_d)$, so every method integrates
+Whitening: with $\Sigma = LL^{\mathsf T}$ (Cholesky; a singular or non-symmetric $\Sigma$ is
+reported as `INVALID_INPUT`), $x=\mu+Lz$ and $z\sim\mathcal N(0,I_d)$, so every method integrates
 $g(z)=f(\mu+Lz)$ against the standard normal.
 
 ## Methods (one public entry point)
@@ -77,3 +77,9 @@ Analytic oracles, all in float64:
 
 - Genz-Keister node and weight tables: to be taken from Genz & Keister (1996), J. Comput. Appl.
   Math. 71, 299, verified against the paper PDF before use (no recalled values).
+
+## Status (2026-12-15)
+
+Implemented: `Linearized`, `TensorGaussHermite`, `ScrambledSobolNormal`; validation items
+1-7 pass (`tests/unit/uncertainty/test_propagate.py`). Default budget
+`max_evaluations = 4096`. `SparseGaussHermite` waits on the verified Genz-Keister tables.

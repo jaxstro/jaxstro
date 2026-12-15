@@ -63,6 +63,9 @@ Before substantial changes, inspect:
 - `jaxstro.winds` — Reimers (1975), Schroeder & Cuntz (2005) and Cranmer & Saar (2011)
   mass-loss laws in solar units (Msun/yr), plus Vink, Nugis & Lamers and Bloecker;
   scheme selection and gating stay in the consumers.
+- `jaxstro.uncertainty` — mean and covariance of a model under Gaussian inputs
+  (linearized, tensor Gauss-Hermite, scrambled-Sobol RQMC), with error estimates
+  and an honest non-convergence status.
 - `jaxstro.params` — selective Equinox PyTree/vector parameter bridge; not an
   inference framework.
 - `jaxstro.provenance` — deterministic runtime artifact manifests.

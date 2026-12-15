@@ -193,5 +193,6 @@
   "70-project/release/checklist.md": "/checklist",
   "70-project/release/release.md": "/release",
   "70-project/release/support.md": "/support",
-  "index.md": "/"
+  "index.md": "/",
+  "50-api/randomness/uncertainty.md": "/uncertainty"
 }

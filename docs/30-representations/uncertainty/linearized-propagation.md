@@ -10,10 +10,10 @@ description: >-
 Use this page when uncertainties are small enough that a local derivative may
 summarize how a smooth scientific map changes their covariance.
 
-:::{important} Planned Jaxstro capability
-`jaxstro.uncertainty` does not exist. The covariance pushforward described here is
-a proposed, local approximation rather than an importable API. No implementation
-schedule is promised by this guide.
+:::{note} Available in Jaxstro
+`jaxstro.uncertainty.propagate(..., method=Linearized())` implements this pushforward for
+Gaussian inputs and reports the neglected second-order terms as its error estimate. See
+the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
 :::
 
 ## The scientific question
@@ -129,8 +129,7 @@ separately silently assumes independence.
 
 JAX owns transformations and random primitives. NumPyro and BlackJAX own
 probabilistic inference and sampling mechanics. Informax owns inference-aware
-scientific workflows in the Jaxstro ecosystem. A future
-`jaxstro.uncertainty` would own only domain-agnostic propagation representations,
+scientific workflows in the Jaxstro ecosystem. `jaxstro.uncertainty` owns only domain-agnostic propagation representations,
 unit and shape conventions, deterministic key policy, provenance, and evidence
 contracts. Covariance propagation does not perform inference and does not validate
 a probability model.
@@ -159,8 +158,7 @@ and must separate numerical agreement from validation of the probability model.
 The formula on this page is exact for affine maps and a first-order approximation
 for general smooth maps. It does not reconstruct tails, modes, support, or a
 posterior; it does not justify independence assumptions; and it does not certify
-that the input covariance is scientifically meaningful. No runtime surface exists,
-and no implementation or release date is implied.
+that the input covariance is scientifically meaningful.
 
 ## Connected representations, foundations, and methods
 

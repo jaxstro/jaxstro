@@ -33,6 +33,7 @@ def test_root_exports_the_canonical_public_modules() -> None:
         "spatial",
         "spectra",
         "testing",
+        "uncertainty",
         "units",
         "winds",
     }

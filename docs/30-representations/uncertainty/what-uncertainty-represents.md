@@ -11,10 +11,11 @@ Use this page when a result is called "uncertain" and you need to identify which
 source of incomplete knowledge is actually being represented before choosing a
 propagation method.
 
-:::{important} Planned Jaxstro capability
-`jaxstro.uncertainty` does not exist. This page proposes a domain-agnostic
-representation boundary only; it is not runtime documentation. No implementation
-schedule is promised by this guide.
+:::{note} Available in Jaxstro
+`jaxstro.uncertainty` propagates Gaussian inputs (mean and covariance) through a
+model and returns output moments with error estimates and a convergence status. See
+the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
+The broader records discussed on this page remain a proposal.
 :::
 
 ## The scientific question
@@ -112,8 +113,7 @@ larger sample counts can resolve.
 
 JAX owns transformations and random primitives. NumPyro and BlackJAX own
 probabilistic inference and sampling mechanics. Informax owns inference-aware
-scientific workflows in the Jaxstro ecosystem. A future
-`jaxstro.uncertainty` would own only domain-agnostic propagation representations,
+scientific workflows in the Jaxstro ecosystem. `jaxstro.uncertainty` owns only domain-agnostic propagation representations,
 unit and shape conventions, deterministic key policy, provenance, and evidence
 contracts. Covariance propagation does not perform inference and does not validate
 a probability model.

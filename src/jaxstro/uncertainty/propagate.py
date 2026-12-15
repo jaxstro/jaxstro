@@ -113,11 +113,11 @@ def _linearized(g, d, epsabs, epsrel):
 def _tensor_rule(n: int, d: int):
     # The rule depends only on static (n, d): build it once, outside any trace.
     with jax.ensure_compile_time_eval():
-        nodes, weights = gauss_hermite_nodes(n)
-    nodes = np.asarray(nodes)
-    weights = np.asarray(weights)
-    grid = np.array(list(itertools.product(nodes, repeat=d)))
-    w = np.prod(np.array(list(itertools.product(weights, repeat=d))), axis=1)
+        nodes_1d, weights_1d = gauss_hermite_nodes(n)
+    x = np.asarray(nodes_1d)
+    wx = np.asarray(weights_1d)
+    grid = np.array(list(itertools.product(x, repeat=d)))
+    w = np.prod(np.array(list(itertools.product(wx, repeat=d))), axis=1)
     return jnp.asarray(grid), jnp.asarray(w)
 
 

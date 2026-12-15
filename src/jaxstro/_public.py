@@ -24,6 +24,7 @@ PUBLIC_MODULES: tuple[str, ...] = (
     "spatial",
     "spectra",
     "testing",
+    "uncertainty",
     "units",
     "winds",
 )
