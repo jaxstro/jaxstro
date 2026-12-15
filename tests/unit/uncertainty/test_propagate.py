@@ -10,6 +10,7 @@ from jaxstro.uncertainty import (
     GaussianInput,
     Linearized,
     PropagationStatus,
+    ScrambledSobolNormal,
     TensorGaussHermite,
     propagate,
 )
@@ -129,13 +130,80 @@ def test_gradients_match_the_analytic_lognormal_derivative():
 
 def test_jit_and_vmap_agree_with_eager():
     f = lambda x: jnp.array([jnp.exp(0.3 * x[0]), x[0] * x[1]])  # noqa: E731
-    run = lambda mu: (
-        propagate(  # noqa: E731
+
+    def run(mu):
+        return propagate(  # noqa: E731
             f, GaussianInput(mu, SIGMA), method=TensorGaussHermite(), epsrel=1e-10
         ).cov
-    )
+
     eager = run(MU)
     np.testing.assert_allclose(jax.jit(run)(MU), eager, rtol=1e-12)
     batched = jax.vmap(run)(jnp.stack([MU, MU + 0.1]))
     np.testing.assert_allclose(batched[0], eager, rtol=1e-12)
     np.testing.assert_allclose(batched[1], run(MU + 0.1), rtol=1e-12)
+
+
+def _lognormal_6d():
+    a = jnp.linspace(-0.4, 0.5, 6)
+    mu = jnp.linspace(0.1, -0.3, 6)
+    b = jax.random.normal(jax.random.PRNGKey(3), (6, 6))
+    cov = 0.05 * (b @ b.T) / 6 + 0.02 * jnp.eye(6)
+    s2 = a @ cov @ a
+    mean = jnp.exp(a @ mu + 0.5 * s2)
+    return a, GaussianInput(mu, cov), mean, mean**2 * jnp.expm1(s2)
+
+
+def test_sobol_errors_are_calibrated_on_a_six_dimensional_lognormal():
+    """Over 32 independent keys, the pulls (estimate - truth) / reported error of
+    the mean are standard-normal-like: none beyond 4.5 and at least 28 within 2.5."""
+    a, inp, mean, _ = _lognormal_6d()
+    method = ScrambledSobolNormal(replicates=16, initial_level=8)
+
+    def pull(k):
+        r = propagate(
+            lambda x: jnp.exp(a @ x),
+            inp,
+            method=method,
+            epsrel=1e-12,
+            max_evaluations=16 * 2**8,
+            key=k,
+        )
+        return (r.mean[0] - mean) / r.mean_error[0]
+
+    pulls = np.asarray(jax.vmap(pull)(jax.random.split(jax.random.PRNGKey(0), 32)))
+    assert np.all(np.abs(pulls) < 4.5)
+    assert np.sum(np.abs(pulls) < 2.5) >= 28
+
+
+def test_sobol_converges_and_its_gradient_tracks_the_analytic_one():
+    """Measured: relative errors fall as about N^-1.15 per replicate (mean 1.6e-4,
+    6.2e-6, 2.6e-7 at 2^8, 2^12, 2^16 points); the variance meets 1e-4 by 2^14."""
+    a, inp, mean, var = _lognormal_6d()
+    method = ScrambledSobolNormal()
+    run = lambda mu: propagate(  # noqa: E731
+        lambda x: jnp.exp(a @ x),
+        GaussianInput(mu, inp.cov),
+        method=method,
+        epsrel=1e-4,
+        max_evaluations=2**20,
+        key=jax.random.PRNGKey(5),
+    )
+    r = run(inp.mean)
+    assert int(r.status) == PropagationStatus.CONVERGED
+    assert abs(float(r.mean[0] - mean)) < 5.0 * float(r.mean_error[0])
+    assert abs(float(r.cov[0, 0] - var)) < 5.0 * float(r.cov_error[0, 0])
+    g = jax.grad(lambda mu: run(mu).mean[0])(inp.mean)
+    np.testing.assert_allclose(g, mean * a, rtol=1e-4, atol=1e-6)
+
+
+def test_sobol_reports_nonconvergence_for_a_moment_that_does_not_exist():
+    inp = GaussianInput(jnp.array([1.0]), jnp.array([[1.0]]))
+    r = propagate(
+        lambda x: 1.0 / x[0],
+        inp,
+        method=ScrambledSobolNormal(),
+        epsrel=1e-3,
+        max_evaluations=2**16,
+        key=jax.random.PRNGKey(1),
+    )
+    assert int(r.status) != PropagationStatus.CONVERGED

@@ -20,7 +20,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from jaxstro.quad import gauss_hermite_nodes
+from jaxstro.quad import LinearMatrixScramble, gauss_hermite_nodes, scramble_integers
+from jaxstro.quad._sobol import sobol_integer_points
 
 from ._types import (
     GaussianInput,
@@ -55,6 +56,24 @@ class TensorGaussHermite:
     that meets the tolerance, or at the largest level within
     ``max_evaluations``. Suited to :math:`d \lesssim 4`.
     """
+
+
+@dataclass(frozen=True)
+class ScrambledSobolNormal:
+    r"""Randomized quasi-Monte Carlo with independently scrambled Sobol replicates.
+
+    Each of ``replicates`` independent linear-matrix scrambles of a
+    :math:`2^\ell`-point Sobol prefix is mapped to :math:`z = \Phi^{-1}(u)`, with
+    :math:`u` the centre of each point's 52-bit cell (so no point maps to
+    :math:`\pm\infty`). The estimate pools all points; the error is the
+    standard error over replicates (one sigma). :math:`\ell` doubles the points
+    until the error meets the tolerance or ``replicates * 2**ell`` would exceed
+    ``max_evaluations``. Works in any dimension and for non-smooth models;
+    requires ``key``.
+    """
+
+    replicates: int = 16
+    initial_level: int = 6
 
 
 def _whitened(f: Callable, inputs: GaussianInput):
@@ -164,23 +183,97 @@ def _tensor_gauss_hermite(g, d, epsabs, epsrel, max_evaluations):
     return cur[0], cur[1], mean_error, cov_error, finite, met, spent
 
 
+_SOBOL_BITS = 52  # (s + 1/2) / 2**52 < 1 exactly in float64 for s < 2**52
+
+
+def _sobol_normal_points(level, d, replicates, key):
+    with jax.ensure_compile_time_eval():
+        ints = sobol_integer_points(level, d, bits=_SOBOL_BITS)
+    keys = jax.random.split(key, replicates)
+    scrambled = jax.vmap(
+        lambda k: scramble_integers(
+            ints, method=LinearMatrixScramble(), key=k, bits=_SOBOL_BITS
+        )
+    )(keys)
+    u = (scrambled.astype(jnp.float64) + 0.5) / 2.0**_SOBOL_BITS
+    return jax.scipy.special.ndtri(u)  # (replicates, 2**level, d)
+
+
+def _rqmc_moments(g, z):
+    values = jax.vmap(jax.vmap(g))(z)  # (R, N, m)
+    rep_mean = values.mean(axis=1)
+    rep_dev = values - rep_mean[:, None, :]
+    rep_cov = jnp.einsum("rni,rnj->rij", rep_dev, rep_dev) / values.shape[1]
+    mean = rep_mean.mean(axis=0)
+    dev = values - mean
+    cov = jnp.einsum("rni,rnj->ij", dev, dev) / (values.shape[0] * values.shape[1])
+    r = values.shape[0]
+    mean_error = rep_mean.std(axis=0, ddof=1) / jnp.sqrt(r)
+    cov_error = rep_cov.std(axis=0, ddof=1) / jnp.sqrt(r)
+    return mean, cov, mean_error, cov_error, jnp.all(jnp.isfinite(values))
+
+
+def _scrambled_sobol(g, d, epsabs, epsrel, max_evaluations, method, key):
+    if key is None:
+        raise TypeError("ScrambledSobolNormal requires an explicit JAX key")
+    r = method.replicates
+    if r < 2:
+        raise ValueError("ScrambledSobolNormal needs at least 2 replicates")
+    top = (max_evaluations // r).bit_length() - 1
+    levels = list(range(method.initial_level, top + 1))
+    if not levels:
+        raise ValueError(
+            f"max_evaluations must allow {r} replicates of "
+            f"2**{method.initial_level} points"
+        )
+    point_sets = [_sobol_normal_points(lv, d, r, key) for lv in levels]
+    costs = jnp.asarray([r * 2**lv for lv in levels])
+
+    def level(i, gg):
+        return jax.lax.switch(i, [lambda z=z: _rqmc_moments(gg, z) for z in point_sets])
+
+    def done(out):
+        return _tolerance_met(out[0], out[2], epsabs, epsrel) & _tolerance_met(
+            out[1], out[3], epsabs, epsrel
+        )
+
+    g_sg = lambda z: jax.lax.stop_gradient(g(z))  # noqa: E731
+    last = len(levels) - 1
+
+    def cond(state):
+        i, out, _ = state
+        return (i < last) & ~done(out) & out[4]
+
+    def body(state):
+        i, _, spent = state
+        return i + 1, level(i + 1, g_sg), spent + costs[i + 1]
+
+    accepted, _, spent = jax.lax.while_loop(cond, body, (0, level(0, g_sg), costs[0]))
+    accepted = jax.lax.stop_gradient(accepted)
+    out = level(accepted, g)
+    return out[0], out[1], out[2], out[3], out[4], done(out), spent
+
+
 def propagate(
     f: Callable,
     inputs: GaussianInput,
     *,
-    method: Linearized | TensorGaussHermite,
+    method: Linearized | TensorGaussHermite | ScrambledSobolNormal,
     epsabs: float = 0.0,
     epsrel: float = 1.0e-8,
     max_evaluations: int = 4096,
+    key=None,
 ) -> PropagationResult:
     r"""Mean and covariance of ``f(x)`` for :math:`x \sim \mathcal N(\mu, \Sigma)`.
 
     Args:
         f: Model mapping a ``(d,)`` input to a scalar or ``(m,)`` array.
         inputs: The Gaussian input.
-        method: :class:`Linearized` or :class:`TensorGaussHermite`.
+        method: :class:`Linearized`, :class:`TensorGaussHermite` or
+            :class:`ScrambledSobolNormal`.
         epsabs, epsrel: Per-entry tolerance ``max(epsabs, epsrel * |value|)``.
         max_evaluations: Static cap on model evaluations (quadrature methods).
+        key: JAX key for :class:`ScrambledSobolNormal` (ignored otherwise).
 
     Returns:
         :class:`PropagationResult`. Derivatives of every field flow through
@@ -191,6 +284,8 @@ def propagate(
         out = _linearized(g, d, epsabs, epsrel)
     elif isinstance(method, TensorGaussHermite):
         out = _tensor_gauss_hermite(g, d, epsabs, epsrel, max_evaluations)
+    elif isinstance(method, ScrambledSobolNormal):
+        out = _scrambled_sobol(g, d, epsabs, epsrel, max_evaluations, method, key)
     else:
         raise TypeError(f"unknown propagation method {method!r}")
     mean, cov, mean_error, cov_error, finite, met, evaluations = out
