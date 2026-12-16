@@ -127,20 +127,21 @@ def test_sparse_replay_uses_bit_exact_canonical_special_points():
 
 
 def test_forward_derivative_with_integer_arguments():
-    """Integer leaves in ``args`` carry float0 tangents. The replay rule's tangent
-    mask used ``jnp.result_type``, which has no promotion for float0, so a
-    forward-mode derivative raised ``KeyError: 'V'`` whenever an argument pytree
-    held an integer array."""
+    """Integer leaves in ``args`` carry float0 tangents when the integral sits
+    inside ``lax.map`` under ``jacfwd`` (the map's body is differentiated with a
+    symbolic-zero tangent instantiated for every input). The replay rule's
+    tangent mask used ``jnp.result_type``, which has no promotion for float0, and
+    raised ``KeyError: 'V'``."""
 
     def integrand(x, args):
         a, n = args
         return a * jnp.sum(x, axis=-1) ** n
 
-    def value(a):
+    def value(a, scale):
         return quad.integrate(
             integrand,
             quad.Hyperrectangle(jnp.zeros(2), jnp.ones(2)),
-            args=(a, jnp.asarray(2)),
+            args=(a * scale, jnp.asarray(2)),
             method=quad.AdaptiveCubature(),
             epsabs=0.0,
             epsrel=1e-12,
@@ -148,6 +149,9 @@ def test_forward_derivative_with_integer_arguments():
             max_regions=50,
         ).value
 
-    # int_[0,1]^2 a (x + y)^2 = 7a/6
-    assert jax.jacfwd(value)(1.3) == pytest.approx(7.0 / 6.0, rel=1e-12)
-    assert jax.grad(value)(1.3) == pytest.approx(7.0 / 6.0, rel=1e-12)
+    def total(a):
+        return jnp.sum(jax.lax.map(lambda c: value(a, c), jnp.array([1.0, 2.0])))
+
+    # int_[0,1]^2 a c (x + y)^2 = 7ac/6, summed over c = 1, 2
+    assert jax.jacfwd(total)(1.3) == pytest.approx(3.5, rel=1e-12)
+    assert jax.grad(total)(1.3) == pytest.approx(3.5, rel=1e-12)
