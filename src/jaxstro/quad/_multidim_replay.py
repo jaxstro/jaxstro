@@ -147,7 +147,10 @@ def _multidim_replay_jvp(config, primals, tangents):
     fail_closed = jnp.where(zero_width, jnp.nan, 1.0)
 
     def _mask(tangent):
-        if jnp.issubdtype(jnp.result_type(tangent), jnp.inexact):
+        # Integer and boolean inputs carry float0 tangents, which have no
+        # numeric dtype to promote.
+        dtype = jnp.asarray(tangent).dtype
+        if dtype != jax.dtypes.float0 and jnp.issubdtype(dtype, jnp.inexact):
             return tangent * fail_closed
         return tangent
 

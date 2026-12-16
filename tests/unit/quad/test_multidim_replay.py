@@ -124,3 +124,30 @@ def test_sparse_replay_uses_bit_exact_canonical_special_points():
         points,
         jnp.asarray([[0.0, 0.5], [1.0, 0.5]], dtype=jnp.float64),
     )
+
+
+def test_forward_derivative_with_integer_arguments():
+    """Integer leaves in ``args`` carry float0 tangents. The replay rule's tangent
+    mask used ``jnp.result_type``, which has no promotion for float0, so a
+    forward-mode derivative raised ``KeyError: 'V'`` whenever an argument pytree
+    held an integer array."""
+
+    def integrand(x, args):
+        a, n = args
+        return a * jnp.sum(x, axis=-1) ** n
+
+    def value(a):
+        return quad.integrate(
+            integrand,
+            quad.Hyperrectangle(jnp.zeros(2), jnp.ones(2)),
+            args=(a, jnp.asarray(2)),
+            method=quad.AdaptiveCubature(),
+            epsabs=0.0,
+            epsrel=1e-12,
+            max_evaluations=17 * 3 * 50,
+            max_regions=50,
+        ).value
+
+    # int_[0,1]^2 a (x + y)^2 = 7a/6
+    assert jax.jacfwd(value)(1.3) == pytest.approx(7.0 / 6.0, rel=1e-12)
+    assert jax.grad(value)(1.3) == pytest.approx(7.0 / 6.0, rel=1e-12)
