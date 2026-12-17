@@ -168,7 +168,26 @@ def replay_value(
         config,
         evidence.segment_local_lower.dtype,
     )
-    zero = jnp.zeros_like(primal_value)
+    primal_value = jnp.asarray(primal_value)
+    zero = jnp.zeros(primal_value.shape, primal_value.dtype)
+    # Every slot is evaluated and inactive ones are masked out. A lax.cond here
+    # would sit in the tangent program, and under vmap JAX turns a cond with a
+    # batched predicate into a select that wraps its operands in stop_gradient,
+    # which has no transpose rule, so reverse mode through a vmapped integral
+    # failed. Inactive slots hold no accepted region, and their stored bounds
+    # are not a region of the domain, so each is pointed at an accepted region
+    # (the first active one): its value is finite and the mask discards it, so
+    # no non-finite value reaches the cotangent. The replay therefore costs
+    # max_regions rule evaluations, within the max_evaluations budget.
+    active_mask = evidence.active_mask
+    first_active = jnp.argmax(active_mask)
+
+    def accepted(field):
+        field = jnp.asarray(field)
+        mask = jnp.reshape(
+            active_mask, active_mask.shape + (1,) * (field.ndim - active_mask.ndim)
+        )
+        return jnp.where(mask, field, field[first_active])
 
     def evaluate_region(inputs):
         lower, upper, segment_id, active = inputs
@@ -188,15 +207,15 @@ def replay_value(
             )
             return reduce_values(transformed.values)
 
-        return jax.lax.cond(active, evaluate, lambda _operand: zero, operand=None)
+        return jnp.where(active, evaluate(None), zero)
 
     values = jax.lax.map(
         evaluate_region,
         (
-            evidence.segment_local_lower,
-            evidence.segment_local_upper,
-            evidence.segment_id,
-            evidence.active_mask,
+            accepted(evidence.segment_local_lower),
+            accepted(evidence.segment_local_upper),
+            accepted(evidence.segment_id),
+            active_mask,
         ),
     )
     return jnp.sum(values, axis=0)

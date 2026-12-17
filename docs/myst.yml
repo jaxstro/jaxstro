@@ -229,6 +229,7 @@ project:
             - file: 50-api/randomness/random.md
             - file: 50-api/randomness/sampling.md
             - file: 50-api/randomness/stats.md
+            - file: 50-api/randomness/uncertainty.md
         - title: Discrete space
           children:
             - file: 50-api/discrete-space/grids.md

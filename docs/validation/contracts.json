@@ -165,6 +165,13 @@
     "jaxstro.testing.ProvenanceCard",
     "jaxstro.testing.ProvenanceCardError",
     "jaxstro.testing.SourceReference",
+    "jaxstro.uncertainty.GaussianInput",
+    "jaxstro.uncertainty.Linearized",
+    "jaxstro.uncertainty.PropagationResult",
+    "jaxstro.uncertainty.PropagationStatus",
+    "jaxstro.uncertainty.ScrambledSobolNormal",
+    "jaxstro.uncertainty.SparseGaussHermite",
+    "jaxstro.uncertainty.TensorGaussHermite",
     "jaxstro.units.PhotometricUnits",
     "jaxstro.units.UnitSystem",
     "jaxstro.winds.CranmerSaar11Wind"
@@ -1290,6 +1297,20 @@
     },
     {
       "callables": [],
+      "dimensional_policy": "Inputs and outputs in the model's own units; float64 required for the stated tolerances.",
+      "evidence": [],
+      "execution_boundary": "runtime",
+      "id": "uncertainty",
+      "import_path": "jaxstro.uncertainty",
+      "intended_uses": [
+        "Propagating measurement or parameter covariances through differentiable forward models."
+      ],
+      "maturity": "implemented",
+      "non_ownership": "Non-Gaussian input distributions, posterior inference, or sampling-based uncertainty quantification workflows.",
+      "ownership": "Mean and covariance of a model's outputs under Gaussian inputs, with error estimates and a convergence status (linearized, tensor and sparse Gauss-Hermite, scrambled-Sobol RQMC)."
+    },
+    {
+      "callables": [],
       "dimensional_policy": "CGS is canonical; named systems declare mass, length, and time scales.",
       "evidence": [
         {
@@ -1326,7 +1347,7 @@
   ],
   "package_version": "0.1.0",
   "schema_version": "1",
-  "source_revision": "sha256:9a9e150e8cc85d1dc6c690b31f760531435528c1c040c46c1e91ff7c3c209a30",
+  "source_revision": "sha256:edfaa506d8051f00379e2a104d0a1fb17be7a329e7686d0867edaa9d77012994",
   "unclassified_callables": [
     "jaxstro.atmospheres.acquisition_rows_to_markdown",
     "jaxstro.atmospheres.build_bosz_index",
@@ -1490,6 +1511,7 @@
     "jaxstro.testing.trust_report_to_dict",
     "jaxstro.testing.trust_report_to_json",
     "jaxstro.testing.trust_report_to_markdown",
+    "jaxstro.uncertainty.propagate",
     "jaxstro.units.get_units",
     "jaxstro.winds.bloecker95_mdot",
     "jaxstro.winds.cranmer_saar11_wind",

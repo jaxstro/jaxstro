@@ -10,10 +10,10 @@ description: >-
 Use this page when uncertainties are small enough that a local derivative may
 summarize how a smooth scientific map changes their covariance.
 
-:::{important} Planned Jaxstro capability
-`jaxstro.uncertainty` does not exist. The covariance pushforward described here is
-a proposed, local approximation rather than an importable API. No implementation
-schedule is promised by this guide.
+:::{important} Implemented Jaxstro capability
+`jaxstro.uncertainty.propagate(..., method=Linearized())` implements this pushforward for
+Gaussian inputs and reports the neglected second-order terms as its error estimate. See
+the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
 :::
 
 ## The scientific question
@@ -125,42 +125,40 @@ separately silently assumes independence.
 - A local AD result differentiates the executed program, including any smoothing,
   clipping, or branch semantics present in that program.
 
-## What Jaxstro may add
+## What Jaxstro provides
 
 JAX owns transformations and random primitives. NumPyro and BlackJAX own
 probabilistic inference and sampling mechanics. Informax owns inference-aware
-scientific workflows in the Jaxstro ecosystem. A future
-`jaxstro.uncertainty` would own only domain-agnostic propagation representations,
+scientific workflows in the Jaxstro ecosystem. `jaxstro.uncertainty` owns only domain-agnostic propagation representations,
 unit and shape conventions, deterministic key policy, provenance, and evidence
 contracts. Covariance propagation does not perform inference and does not validate
 a probability model.
 
-A future helper may compute Jacobian-vector or vector-Jacobian factorizations,
-preserve component and unit metadata, and report symmetry, rank, and conditioning
-diagnostics. It may not choose an inference model, insert undocumented covariance
-floors, discard cross-covariances, or call the approximation exact.
+`propagate(f, inputs, method=Linearized())` evaluates the Jacobian at the input
+mean by forward-mode differentiation and returns the pushforward of the covariance
+in [](#eq-linearized-covariance). It does not stop at the first order silently: it
+also evaluates the Hessian and reports the omitted second-order terms of the mean,
+$\tfrac12 \operatorname{tr}(H \Sigma)$, and of the covariance as its error
+estimate, so a map that is not locally linear at the scale of the input
+uncertainty returns `NOT_CONVERGED`. It inserts no covariance floors and discards
+no cross-covariances.
 
-## Evidence required before implementation
+## Evidence
 
-The minimum evidence includes analytic affine maps, independently calculated
-Jacobians, unit-consistency tests, symmetry and positive-semidefinite checks,
-rank-deficient examples, and central finite-difference comparisons on a smooth
-domain. Nonlinear cases must compare the first-order result with high-resolution
-ensemble propagation as input scale shrinks, demonstrating the expected local
-convergence rather than agreement at one hand-picked scale.
-
-Tests must cover correlated inputs, rectangular Jacobians, batched covariances,
-JIT and VMAP behavior, float32 and float64 conditioning, and explicit failures for
-nonfinite values or mismatched shapes. Evidence should report the expansion point
-and must separate numerical agreement from validation of the probability model.
+Affine maps are reproduced exactly. For quadratic forms the reported error equals
+the omitted second-order terms of the exact moments and the status is
+`NOT_CONVERGED`. Derivatives with respect to the input mean and covariance are
+checked against closed forms, and results agree under `jit` and `vmap`
+(`tests/unit/uncertainty/test_propagate.py`). For maps where the first order is
+not enough, the same call with `TensorGaussHermite`, `SparseGaussHermite` or
+`ScrambledSobolNormal` converges to the requested tolerance.
 
 ## Claim boundary
 
 The formula on this page is exact for affine maps and a first-order approximation
 for general smooth maps. It does not reconstruct tails, modes, support, or a
 posterior; it does not justify independence assumptions; and it does not certify
-that the input covariance is scientifically meaningful. No runtime surface exists,
-and no implementation or release date is implied.
+that the input covariance is scientifically meaningful.
 
 ## Connected representations, foundations, and methods
 

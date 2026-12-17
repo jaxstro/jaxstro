@@ -11,10 +11,11 @@ Use this page when a nonlinear map makes first-order propagation inadequate but 
 small deterministic set of representative input points is more practical than a
 large ensemble.
 
-:::{important} Planned Jaxstro capability
-`jaxstro.uncertainty` does not exist. Sigma-point records and propagation helpers
-remain a proposed representation, not an available runtime API. No implementation
-schedule is promised by this guide.
+:::{important} Deferred abstraction
+`jaxstro.uncertainty` does not provide sigma-point records. For Gaussian inputs it
+provides tensor Gauss-Hermite rules of increasing order instead, which carry an error
+estimate; see the [Gaussian uncertainty propagation API](../../50-api/randomness/uncertainty.md).
+No implementation schedule is promised.
 :::
 
 ## The scientific question
@@ -98,8 +99,7 @@ finite-precision choice, even though each outer product is symmetric.
 
 JAX owns transformations and random primitives. NumPyro and BlackJAX own
 probabilistic inference and sampling mechanics. Informax owns inference-aware
-scientific workflows in the Jaxstro ecosystem. A future
-`jaxstro.uncertainty` would own only domain-agnostic propagation representations,
+scientific workflows in the Jaxstro ecosystem. `jaxstro.uncertainty` owns only domain-agnostic propagation representations,
 unit and shape conventions, deterministic key policy, provenance, and evidence
 contracts. Covariance propagation does not perform inference and does not validate
 a probability model.

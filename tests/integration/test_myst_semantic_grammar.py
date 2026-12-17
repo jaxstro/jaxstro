@@ -48,17 +48,15 @@ STATUS_PAGES = {
     "20-methods/signals/spectral-estimation.md": "Planned Jaxstro capability",
     "20-methods/signals/phase-and-delay.md": "Planned Jaxstro capability",
     "30-representations/uncertainty/what-uncertainty-represents.md": (
-        "Planned Jaxstro capability"
+        "Implemented Jaxstro capability"
     ),
     "30-representations/uncertainty/linearized-propagation.md": (
-        "Planned Jaxstro capability"
+        "Implemented Jaxstro capability"
     ),
     "30-representations/uncertainty/sigma-point-propagation.md": (
-        "Planned Jaxstro capability"
+        "Deferred abstraction"
     ),
-    "30-representations/uncertainty/ensemble-propagation.md": (
-        "Planned Jaxstro capability"
-    ),
+    "30-representations/uncertainty/ensemble-propagation.md": ("Deferred abstraction"),
     "30-representations/fields/fields-and-domains.md": "Deferred abstraction",
     "30-representations/fields/topology-and-discretization.md": (
         "Deferred abstraction"
