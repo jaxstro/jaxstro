@@ -143,6 +143,16 @@ Phase B consolidation/hardening arc and the `jaxstro.params` selective-gradient 
   calls preserve the legacy scale-one maps; dimensional quantity-mode calls
   require a compatible positive physical scale so coordinate display units do
   not silently determine conditioning.
+- **Replay derivative cost follows the accepted regions** — the regional replay
+  derivative of `quad.integrate` (Gauss–Kronrod, adaptive Clenshaw–Curtis, adaptive
+  tanh-sinh) evaluated every one of the `max_regions` slots and masked the empty
+  ones, so a derivative cost `max_regions` rule evaluations whatever the integral
+  needed. It is now a sum over the accepted regions alone, in forward and reverse
+  mode and at every order (a JAX primitive whose JVP, transpose and batching rules
+  are again sums over the accepted regions): for an integral that accepts 6 regions
+  with `max_regions = 64`, its derivative evaluates 126 nodes instead of 1344. Under
+  `vmap` a batch runs to its largest accepted count. Values are unchanged bit for bit;
+  derivatives agree to rounding (the additions are in a different order).
 - **`cumulative_trapz` uniform path → dx-outside** — the uniform-grid branch now factors
   the constant `dx` out of the running sum, for byte-parity with the progenax
   implementation it consolidates.

@@ -128,6 +128,12 @@ g\!\left(x_{rj}(\theta),\theta\right)
 \right].
 ```
 
+For the regional methods the sum runs over the accepted regions only, in
+forward and reverse mode alike: a derivative costs $|\mathcal{A}|\,n_r$
+integrand evaluations (with their derivatives), whatever `max_regions` is.
+Under `vmap` each batch runs to its largest $|\mathcal{A}|$, as the adaptive
+loop itself does.
+
 The accepted region identities, breakpoints, rule order, accepted level,
 stopping decision, error estimate, status, and work counters are stopped.
 Only `QuadResult.value` receives the replay derivative. Floating and complex

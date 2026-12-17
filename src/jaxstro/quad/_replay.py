@@ -10,6 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax.custom_derivatives import SymbolicZero
 
+from ._accepted_sum import accepted_region_sum
 from ._adaptive import (
     clenshaw_curtis_pair_data,
     nested_rule_estimate_values,
@@ -164,23 +165,20 @@ def replay_value(
     if not isinstance(evidence, RegionalReplayEvidence):
         raise TypeError(f"{type(config.method).__name__} replay is not implemented")
 
-    nodes, reduce_values, open_region = _regional_rule(
-        config,
-        evidence.segment_local_lower.dtype,
-    )
-    primal_value = jnp.asarray(primal_value)
-    zero = jnp.zeros(primal_value.shape, primal_value.dtype)
-    # Every slot is evaluated and inactive ones are masked out. A lax.cond here
-    # would sit in the tangent program, and under vmap JAX turns a cond with a
-    # batched predicate into a select that wraps its operands in stop_gradient,
-    # which has no transpose rule, so reverse mode through a vmapped integral
-    # failed. Inactive slots hold no accepted region, and their stored bounds
-    # are not a region of the domain, so each is pointed at an accepted region
-    # (the first active one): its value is finite and the mask discards it, so
-    # no non-finite value reaches the cotangent. The replay therefore costs
-    # max_regions rule evaluations, within the max_evaluations budget.
+    rule_dtype = evidence.segment_local_lower.dtype
+    # The controller keeps its accepted regions in the first slots: the replay is
+    # a sum over those regions alone, and so are its derivatives in both modes
+    # (accepted_region_sum), at a cost of active_regions rule evaluations rather
+    # than max_regions. The slots after them hold no accepted region, and their
+    # stored bounds are not a region of the domain; under vmap a member whose
+    # count is reached still evaluates one slot per remaining iteration of the
+    # batch, its term then discarded. Each such slot is pointed at an accepted
+    # region (the first) so that the discarded value and its derivatives stay
+    # finite.
+    value_dtype = jnp.asarray(primal_value).dtype
     active_mask = evidence.active_mask
     first_active = jnp.argmax(active_mask)
+    active_regions = jnp.sum(active_mask.astype(jnp.int32))
 
     def accepted(field):
         field = jnp.asarray(field)
@@ -189,36 +187,34 @@ def replay_value(
         )
         return jnp.where(mask, field, field[first_active])
 
-    def evaluate_region(inputs):
-        lower, upper, segment_id, active = inputs
+    def region_value(index, primal, _linear):
+        # Built inside the term, so that it closes over no traced value.
+        nodes, reduce_values, open_region = _regional_rule(config, rule_dtype)
+        domain, args, lower, upper, segment_id = primal
+        transformed = transformed_integrand(
+            config.fun,
+            select_segment(domain, segment_id[index]),
+            nodes,
+            region_lower=lower[index],
+            region_upper=upper[index],
+            args=args,
+            measure=config.measure,
+            open_region=open_region,
+            replay=True,
+        )
+        return reduce_values(transformed.values).astype(value_dtype)
 
-        def evaluate(_operand):
-            segment_domain = select_segment(domain, segment_id)
-            transformed = transformed_integrand(
-                config.fun,
-                segment_domain,
-                nodes,
-                region_lower=lower,
-                region_upper=upper,
-                args=args,
-                measure=config.measure,
-                open_region=open_region,
-                replay=True,
-            )
-            return reduce_values(transformed.values)
-
-        return jnp.where(active, evaluate(None), zero)
-
-    values = jax.lax.map(
-        evaluate_region,
+    return accepted_region_sum(
+        region_value,
+        active_regions,
         (
+            domain,
+            args,
             accepted(evidence.segment_local_lower),
             accepted(evidence.segment_local_upper),
             accepted(evidence.segment_id),
-            active_mask,
         ),
     )
-    return jnp.sum(values, axis=0)
 
 
 @partial(jax.custom_jvp, nondiff_argnums=(0,))
