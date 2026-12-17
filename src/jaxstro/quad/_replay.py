@@ -8,6 +8,7 @@ from typing import Any, NamedTuple
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.custom_derivatives import SymbolicZero
 
 from ._adaptive import (
     clenshaw_curtis_pair_data,
@@ -208,16 +209,50 @@ def integrate_replay_core(config, domain, args, epsabs, epsrel):
     return _solve_raw(config, domain, args, epsabs, epsrel).result
 
 
-@integrate_replay_core.defjvp
+def _is_zero_tangent(tangent) -> bool:
+    """A tangent that JAX knows to be zero without computing it: the input is
+    not being differentiated (or is not of a differentiable type)."""
+    return isinstance(tangent, SymbolicZero) or (
+        getattr(tangent, "dtype", None) == jax.dtypes.float0
+    )
+
+
 def _integrate_replay_core_jvp(config, primals, tangents):
+    """Replay the accepted formula with tangents on the perturbed leaves only.
+
+    The rule is registered with ``symbolic_zeros=True``: the tangent of a leaf
+    of ``domain`` or ``args`` that is not being differentiated arrives as a
+    ``SymbolicZero`` and that leaf enters the replay as a constant. So a
+    derivative rule inside the integrand sees a symbolic zero for it too and
+    can skip its work. (Without the option JAX hands the rule an array of
+    zeros for every leaf, and the replay then differentiates the integrand in
+    all of them: an integrand whose derivative in an undifferentiated argument
+    is expensive paid for it on every call.) The derivative in the perturbed
+    leaves is the same sum of the same terms.
+    """
     from .adaptive import _solve_raw
 
     domain, args, epsabs, epsrel = primals
     domain_tangent, args_tangent, _epsabs_tangent, _epsrel_tangent = tangents
     solve = _solve_raw(config, domain, args, epsabs, epsrel)
     evidence = jax.tree.map(jax.lax.stop_gradient, solve.evidence)
+    leaves, structure = jax.tree.flatten((domain, args))
+    leaf_tangents = structure.flatten_up_to((domain_tangent, args_tangent))
+    perturbed = tuple(
+        index
+        for index, tangent in enumerate(leaf_tangents)
+        if not _is_zero_tangent(tangent)
+    )
+    if not perturbed:
+        zero = jax.tree.map(jnp.zeros_like, solve.result.value)
+        return solve.result, result_tangent(solve.result, zero)
 
-    def replay(live_domain, live_args):
+    def replay(*live_leaves):
+        merged = [
+            live_leaves[perturbed.index(index)] if index in perturbed else leaf
+            for index, leaf in enumerate(leaves)
+        ]
+        live_domain, live_args = jax.tree.unflatten(structure, merged)
         return replay_value(
             config,
             live_domain,
@@ -228,10 +263,13 @@ def _integrate_replay_core_jvp(config, primals, tangents):
 
     _, value_tangent = jax.jvp(
         replay,
-        (domain, args),
-        (domain_tangent, args_tangent),
+        tuple(leaves[index] for index in perturbed),
+        tuple(leaf_tangents[index] for index in perturbed),
     )
     return solve.result, result_tangent(solve.result, value_tangent)
+
+
+integrate_replay_core.defjvp(_integrate_replay_core_jvp, symbolic_zeros=True)
 
 
 __all__: list[str] = []
